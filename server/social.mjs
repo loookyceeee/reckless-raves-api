@@ -1275,5 +1275,8 @@ p{color:#aaa;font-size:14px;line-height:1.5;margin:12px auto;max-width:340px}a.b
     return hasTicket(email, skiddleId);
   }
 
-  return { handle, forget, adminLookup, adminAction, adminSummary, adminNewQr, adminQrMode, adminQr, setTicketOrders, ingestSkiddleOrders, exportSince, socialLive, chatMember, hasVerifiedTicket, _state: () => state };
+  /** The fan's crew handle (UPPERCASE) or null. Used as the member QR on the Wallet pass. */
+  const handleOf = (email) => state.profiles[normalizeEmail(email)]?.handle || null;
+
+  return { handle, handleOf, forget, adminLookup, adminAction, adminSummary, adminNewQr, adminQrMode, adminQr, setTicketOrders, ingestSkiddleOrders, exportSince, socialLive, chatMember, hasVerifiedTicket, _state: () => state };
 }
