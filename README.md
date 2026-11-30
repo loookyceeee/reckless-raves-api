@@ -195,3 +195,16 @@ Private, mobile-first page for Luke (black and white, ALL CAPS). `/admin` redire
 Admin page: `ADMIN_PASSWORD` (unset = admin off), `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_VENDOR_NUMBER`, optional `ASC_APP_ID`, `ASC_SALES_FROM`.
 
 `AUTH_SECRET` (required, signs sessions), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (Drive + Sheets), `GOOGLE_DRIVE_FOLDER_ID`, `XP_SHEET_ID`, `SKIDDLE_API_KEY`, `OAUTH_ADMIN_KEY`, `OAUTH_REDIRECT_URI`, optional `BEHOLD_FEED_URL` (Instagram follower count; leave unset until the website supplies a Behold JSON feed URL), `CREW_CODES` (pool import), `CREW_CODES_LOADED`, `CREW_CODES_LIVE` (default off), `PIN_SETUP_LIVE` (default off), `GAME_XP_LIVE` (default off; RECKLESS WORLD events stay `test: true` and do not enter the XP ledger), `SOCIAL_LIVE` (default off), `EVENT_CHAT_LIVE` (default off; event chats also need `SOCIAL_LIVE`) and `CREW_RESET_ID`. Never commit values.
+
+## Apple Wallet crew pass (`server/wallet.mjs`, off until `WALLET_LIVE=1`)
+
+A B&W, ALL CAPS `storeCard` pass: LEVEL, CREW RANK, XP, XP to the next level (plus a progress-bar strip), crew discount, and a member QR (`recklessraves://profile/<HANDLE>`, the fan's crew handle; no QR until a handle is set; override with `WALLET_QR_TEMPLATE`). Team `XY99374YG6`, pass type `PASS_TYPE_ID` (default `pass.com.recklessraves.crew`). Signed with passkit-generator from the PEM secret files `PASS_CERT_PATH`, `PASS_KEY_PATH` (`PASS_KEY_PASSPHRASE`), `PASS_WWDR_PATH`; missing files = `503 WALLET_NOT_CONFIGURED`.
+
+- `GET /wallet/apple/status` → `{ ok, live, configured, tester? }` (Bearer optional).
+- `GET /wallet/apple/pass` (Bearer crew session) → `application/vnd.apple.pkpass`.
+- `POST /wallet/apple/link` (Bearer) → `{ ok, url, expiresAt }`, a 15-minute link `/wallet/apple/add?t=w1.<serial>.<exp36>.<hmac>`. With `X-Admin-Key` and `{ email, ttlHours }` (1–72, default 48) for emails.
+- `GET /wallet/apple/add?t=` → the pass, no header needed (B&W error pages for expired / invalid links).
+- PassKit web service at `webServiceURL = <WALLET_WEB_SERVICE_BASE>/wallet/apple`: register / unregister device, serials since tag, latest pass (`If-Modified-Since` → 304), log. Auth `ApplePass <token>` (an HMAC per serial).
+- Updates: after each XP Sheet refresh, and every `WALLET_SYNC_MS` (45 s) while any device is registered, each registered pass is diffed (XP, level, rank, handle). Changed passes get a new tag and an empty APNs push to `api.push.apple.com` with topic = pass type id and the pass cert as the TLS client cert. `410` drops the device.
+- Storage `DATA_DIR/wallet-apple.json` (serial → email, tag, snapshot; device → push token, serials). Account delete removes the rows. Emails never appear in passes, links or logs.
+- Check: `node scripts/wallet-check.mjs` (throwaway self-signed CA + pass cert, local HTTP/2 APNs).

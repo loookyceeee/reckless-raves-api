@@ -60,6 +60,30 @@ services:
       # Android App Links: SHA-256 signing cert fingerprint(s) from EAS credentials, comma-separated. Unset = assetlinks.json 404.
       - key: ANDROID_CERT_SHA256
         sync: false
+      # Apple Wallet crew pass (server/wallet.mjs). Unset or 0 = off for every fan; WALLET_TEST_EMAILS can use it meanwhile.
+      # Also needs the Pass Type ID cert as Render secret files (PEM): PASS_CERT_PATH, PASS_KEY_PATH, PASS_WWDR_PATH,
+      # e.g. /etc/secrets/pass-cert.pem, /etc/secrets/pass-key.pem, /etc/secrets/AppleWWDRCAG4.pem. Missing = 503 WALLET_NOT_CONFIGURED.
+      - key: WALLET_LIVE
+        sync: false
+      - key: WALLET_TEST_EMAILS
+        sync: false
+      # Unset = pass.com.recklessraves.crew
+      - key: PASS_TYPE_ID
+        sync: false
+      - key: PASS_CERT_PATH
+        sync: false
+      - key: PASS_KEY_PATH
+        sync: false
+      - key: PASS_KEY_PASSPHRASE
+        sync: false
+      - key: PASS_WWDR_PATH
+        sync: false
+      # HMAC for pass serials, Wallet auth tokens and add links. Unset = AUTH_SECRET. Changing it breaks installed passes' updates.
+      - key: WALLET_SECRET
+        sync: false
+      # Public https origin Wallet calls for updates. Unset = PUBLIC_BASE_URL or the request host.
+      - key: WALLET_WEB_SERVICE_BASE
+        sync: false
       # iOS universal links. Unset = XY99374YG6.
       - key: APPLE_TEAM_ID
         sync: false

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { contentEventById, contentEventIndex, contentEvents, handleContent, handlePoster, initContent } from './content.mjs';
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
+import { createWallet } from './wallet.mjs';
 import { createEventChat } from './event-chat.mjs';
 import { createXpCodes } from './xp-codes.mjs';
 import { createAdmin } from './admin.mjs';
@@ -691,6 +692,8 @@ function saveAccounts() {
 }
 
 const ledgerStatus = { sheet: 'off', sheetReadAt: null, sheetError: null };
+/** Apple Wallet crew pass (server/wallet.mjs); set below, once social is ready. */
+let wallet = null;
 
 function rememberLedger(map) {
   ledgerMap = map;
@@ -762,6 +765,8 @@ async function refreshLedger() {
       writeFileSync(ledgerPath, JSON.stringify({ source: 'sheets', updated: new Date().toISOString(), rows: map.size, emails }));
       ledgerFileMtime = statSync(ledgerPath).mtimeMs;
       console.log(`XP ledger ${map.size} emails`);
+      // Apple Wallet: diff each registered pass against the fresh ledger and push the changed ones.
+      if (wallet?.hasRegistrations()) void wallet.sync();
       return map;
     } catch (error) {
       console.error('XP ledger', error instanceof Error ? error.message : error);
@@ -1138,6 +1143,7 @@ function deleteCrewAccount(email) {
   social.forget(email);
   xpCodes.forget(email);
   eventChat.forget(email);
+  wallet?.forget(email);
   forgetDevices(email);
   revoked[email] = Date.now();
   mkdirSync(path.dirname(revokedPath), { recursive: true });
@@ -1812,6 +1818,24 @@ const social = createSocial({
   checkinBase: (req) => (process.env.CHECKIN_LINK_BASE || '').trim().replace(/\/$/, '') || (req ? publicOrigin(req) : ''),
 });
 
+wallet = createWallet({
+  dataDir,
+  secret: authSecret,
+  readSession,
+  normalizeEmail,
+  validEmail,
+  existingAccount,
+  xpFor,
+  standing,
+  crewConfig,
+  handleOf: (email) => social.handleOf(email),
+  rateLimited,
+  clientIp,
+  adminKeyOk,
+  sendJson,
+  publicOrigin,
+});
+
 const eventChat = createEventChat({
   dataDir,
   readSession,
@@ -1885,6 +1909,7 @@ const server = createServer((req, res) => {
   attachCors(res);
   if (social.handle(req, res, url)) return;
   if (xpCodes.handle(req, res, url)) return;
+  if (wallet.handle(req, res, url)) return;
   if (eventChat.handle(req, res, url)) return;
   if (reps.handle(req, res, url)) return;
   if (wheelApiPaths.has(url.pathname)) {
@@ -2149,6 +2174,13 @@ initDownloads(dataDir);
 fillPending();
 setInterval(() => void runLevelUpPushes(), 10 * 60 * 1000).unref?.();
 setInterval(() => fillPending(), 5 * 60 * 1000).unref?.();
+// Apple Wallet: keep the XP Sheet refresh running while passes are registered (it is otherwise on demand),
+// then diff. The sync also catches handle changes and file-only ledgers. WALLET_SYNC_MS is for checks.
+const walletSyncMs = Math.max(1000, Number(process.env.WALLET_SYNC_MS) || 45_000);
+setInterval(() => {
+  if (!wallet.hasRegistrations()) return;
+  void refreshLedger().then(() => wallet.sync());
+}, walletSyncMs).unref?.();
 if (xpSheetId) setIssuedWriter(appendIssuedRows);
 if (!process.env.AUTH_SECRET) console.error('AUTH_SECRET is not set: sessions use the development secret');
 
