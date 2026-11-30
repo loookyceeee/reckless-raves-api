@@ -9,7 +9,7 @@
 //   PASS_KEY_PATH         its private key, PEM (PASS_KEY_PASSPHRASE if encrypted)
 //   PASS_WWDR_PATH        Apple WWDR intermediate (G4), PEM
 //   WALLET_SECRET         HMAC secret for serials, pass auth tokens and add links (falls back to AUTH_SECRET)
-//   WALLET_WEB_SERVICE_BASE  public https origin Apple Wallet calls (default PUBLIC_BASE_URL or the request host)
+//   WALLET_WEB_SERVICE_BASE  public https origin for Wallet updates and add links (default https://go.recklessraves.co.uk)
 //   WALLET_QR_TEMPLATE    member QR text, {handle} is replaced (default recklessraves://profile/{handle})
 //   WALLET_APNS_HOST      default api.push.apple.com (checks point it at a local HTTP/2 server)
 //   WALLET_SYNC_MS        XP diff interval, default 45000 (the XP Sheet refresh window)
@@ -43,6 +43,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Bump to make every registered pass refresh after a design change. */
 export const WALLET_DESIGN = 1;
+/** Wallet update + add-link origin. Must be HTTPS and must keep working for as long as passes are installed. */
+export const DEFAULT_WEB_SERVICE_BASE = 'https://go.recklessraves.co.uk';
 const LINK_TTL_MS = 15 * 60 * 1000;
 const ADMIN_LINK_MAX_HOURS = 72;
 const SERIAL_RE = /^RC[A-Za-z0-9_-]{22}$/;
@@ -134,10 +136,9 @@ export function createWallet(deps) {
     return x.length === y.length && timingSafeEqual(x, y);
   };
   const openFor = (email) => walletLive() || testEmails().has(normalizeEmail(email));
-  const webServiceBase = (req) => {
-    const configured = (process.env.WALLET_WEB_SERVICE_BASE || '').trim().replace(/\/$/, '');
-    return `${configured || publicOrigin(req)}/wallet/apple`;
-  };
+  // Baked into every installed pass, so it defaults to the stable custom domain (HTTPS), not the request host.
+  const publicBase = () => (process.env.WALLET_WEB_SERVICE_BASE || '').trim().replace(/\/$/, '') || DEFAULT_WEB_SERVICE_BASE;
+  const webServiceBase = () => `${publicBase()}/wallet/apple`;
 
   /** What the pass shows; a change here is what triggers an APNs update. */
   function snapshot(email) {
@@ -183,7 +184,7 @@ export function createWallet(deps) {
       teamIdentifier: teamId(),
       serialNumber: serial,
       authenticationToken: authTokenFor(serial),
-      webServiceURL: webServiceBase(req),
+      webServiceURL: webServiceBase(),
       organizationName: 'RECKLESS RAVES',
       description: 'RECKLESS CREW MEMBER PASS',
       logoText: 'RECKLESS CREW',
@@ -294,8 +295,7 @@ ${ticks}
     const exp = Math.floor((now() + ttlMs) / 1000);
     const body = `w1.${serial}.${exp.toString(36)}`;
     const token = `${body}.${mac(`wallet-add:${body}`, 32)}`;
-    const base = (process.env.WALLET_WEB_SERVICE_BASE || '').trim().replace(/\/$/, '') || publicOrigin(req);
-    return { url: `${base}/wallet/apple/add?t=${token}`, expiresAt: new Date(exp * 1000).toISOString() };
+    return { url: `${publicBase()}/wallet/apple/add?t=${token}`, expiresAt: new Date(exp * 1000).toISOString() };
   }
 
   /** { serial } or { error: 'LINK' | 'LINK_EXPIRED' } */

@@ -204,7 +204,7 @@ A B&W, ALL CAPS `storeCard` pass: LEVEL, CREW RANK, XP, XP to the next level (pl
 - `GET /wallet/apple/pass` (Bearer crew session) → `application/vnd.apple.pkpass`.
 - `POST /wallet/apple/link` (Bearer) → `{ ok, url, expiresAt }`, a 15-minute link `/wallet/apple/add?t=w1.<serial>.<exp36>.<hmac>`. With `X-Admin-Key` and `{ email, ttlHours }` (1–72, default 48) for emails.
 - `GET /wallet/apple/add?t=` → the pass, no header needed (B&W error pages for expired / invalid links).
-- PassKit web service at `webServiceURL = <WALLET_WEB_SERVICE_BASE>/wallet/apple`: register / unregister device, serials since tag, latest pass (`If-Modified-Since` → 304), log. Auth `ApplePass <token>` (an HMAC per serial).
+- PassKit web service at `webServiceURL = <WALLET_WEB_SERVICE_BASE>/wallet/apple` (default `https://go.recklessraves.co.uk/wallet/apple`; add links use the same origin): register / unregister device, serials since tag, latest pass (`If-Modified-Since` → 304), log. Auth `ApplePass <token>` (an HMAC per serial).
 - Updates: after each XP Sheet refresh, and every `WALLET_SYNC_MS` (45 s) while any device is registered, each registered pass is diffed (XP, level, rank, handle). Changed passes get a new tag and an empty APNs push to `api.push.apple.com` with topic = pass type id and the pass cert as the TLS client cert. `410` drops the device.
 - Storage `DATA_DIR/wallet-apple.json` (serial → email, tag, snapshot; device → push token, serials). Account delete removes the rows. Emails never appear in passes, links or logs.
 - Check: `node scripts/wallet-check.mjs` (throwaway self-signed CA + pass cert, local HTTP/2 APNs).

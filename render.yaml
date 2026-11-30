@@ -81,7 +81,8 @@ services:
       # HMAC for pass serials, Wallet auth tokens and add links. Unset = AUTH_SECRET. Changing it breaks installed passes' updates.
       - key: WALLET_SECRET
         sync: false
-      # Public https origin Wallet calls for updates. Unset = PUBLIC_BASE_URL or the request host.
+      # Public https origin for Wallet updates and add links. Unset = https://go.recklessraves.co.uk (Render custom domain).
+      # It is baked into every installed pass: never point it at a host that may go away.
       - key: WALLET_WEB_SERVICE_BASE
         sync: false
       # iOS universal links. Unset = XY99374YG6.
