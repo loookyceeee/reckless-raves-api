@@ -141,6 +141,22 @@ Admin (the existing `/admin` session, CHAT tab):
 - Crew lookup shows MUTED or BANNED. Deleting an account removes that fan's messages from every chat.
 - Checks: `node scripts/event-chat-check.mjs`.
 
+## Crew XP codes + stickers (phase 1, dormant until `XP_CODES_LIVE=1`)
+
+`server/xp-codes.mjs`. ENTER CODE for `rcx` codes minted by RECKLESS CREW LOYALTY, and sticker QR scans. Plan: `/home/box/shared/reckless-crew/XP-EXPANSION-PLAN-approved-2026-11-30.txt`. Full fan contract: `/home/box/shared/reckless-crew/xp-redeem-contract.md`.
+
+- **Fan (crew session bearer):** `GET /api/xp/status`, `POST /api/xp/redeem { code }`, `POST /api/xp/sticker { stickerId }`.
+  Errors: `EMPTY`, `INVALID`, `USED`, `NOT_ACTIVE`, `EXPIRED`, `WEEKLY_SLOT_USED`, `CAP_WEEK`, `CAP_YEAR`, `RATE`, `SESSION`, `XP_CODES_OFF`, `BODY`.
+- **Caps:** 80 XP per ISO week and 2,000 per calendar year, both on the Europe/London date. LEGENDARY (80) may overflow the week. A grant that would break a cap is refused and not logged, so the code or sticker can still be claimed later. Newsletter and WhatsApp codes: one per ISO week per email. Story codes expire 24 h after `startsAt` (or load) unless `expiresAt` is set.
+- **XP per code kind:** newsletter 20, aftermovie 40, story 20, egg 30, whatsapp 40, other (xp required, 1–80). **Sticker tiers:** COMMON 20, RARE 40, LEGENDARY 80, EVENT 40, COLLAB 40 (lists give the tier; XP comes from the plan).
+- **Admin (`X-Admin-Key` = `OAUTH_ADMIN_KEY`):** `POST /api/xp/admin/codes { codes: [{ code, kind, xp?, label?, startsAt?, expiresAt?, disabled? }], replace? }`,
+  `POST /api/xp/admin/stickers { stickers: [{ id, tier, label?, set?, eventId?, startsAt?, endsAt?, disabled? }], replace? }` (upsert; `replace: true` swaps the whole list; any bad row rejects the batch),
+  `GET /api/xp/admin/lists` (lists + redeem counts, no emails), `GET /api/xp/export?since=ISO` (NDJSON). Lists live in `DATA_DIR/xp-codes.json`.
+- **XP** (same pattern as RECKLESS WORLD / social): granted rows go to `DATA_DIR/xp-codes-events.jsonl` (`type` `code_redeem` | `sticker_scan`, `ref`, `xp`, `week`, `year`, `test`). Nothing here writes the XP ledger: RECKLESS CREW LOYALTY adds `test:false` rows to the Sheet.
+- **Flag:** `XP_CODES_LIVE` (default off). While off, only `XP_CODES_TEST_EMAILS` can redeem and their rows are `test:true`; everyone else gets `403 XP_CODES_OFF` and `status.live:false`.
+- **Sticker links:** `GET /crew/s/<stickerId>` is a no-script landing page (tier, XP, `[ OPEN IN THE APP ]` → `recklessraves://crew/s/<id>`, an Android `intent://` link, `[ CLAIM ON THE WEBSITE ]` → `recklessraves.co.uk/crew?sticker=<id>`, store buttons). The AASA now covers `/crew/s/*` as well as `/checkin/*`. Printed QRs use `https://recklessraves.co.uk/crew/s/<id>`, which needs a Squarespace URL mapping to this host (see the contract).
+- Checks: `node scripts/xp-codes-check.mjs`.
+
 ## Account PIN (opt-in, dormant until `PIN_SETUP_LIVE=1`)
 
 - Stored per email on the account row in `/data/accounts.json` as `pinHash` (`scrypt$<salt>$<hash>`, 16-byte random salt, N=16384). The PIN is never stored, logged or returned. Only accounts with a PIN are affected; everything else (including `appreview@recklessraves.co.uk`) is email-only as before.

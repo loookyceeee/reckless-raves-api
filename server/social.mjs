@@ -1060,7 +1060,7 @@ export function createSocial(deps) {
   function publicPage(req, res, url) {
     const p = url.pathname;
     if (p === '/.well-known/apple-app-site-association' || p === '/apple-app-site-association') {
-      const body = JSON.stringify({ applinks: { apps: [], details: [{ appIDs: [`${APPLE_TEAM_ID()}.${APP_ID}`], appID: `${APPLE_TEAM_ID()}.${APP_ID}`, paths: ['/checkin/*'], components: [{ '/': '/checkin/*', comment: 'Event check-in QR' }] }] } });
+      const body = JSON.stringify({ applinks: { apps: [], details: [{ appIDs: [`${APPLE_TEAM_ID()}.${APP_ID}`], appID: `${APPLE_TEAM_ID()}.${APP_ID}`, paths: ['/checkin/*', '/crew/s/*'], components: [{ '/': '/checkin/*', comment: 'Event check-in QR' }, { '/': '/crew/s/*', comment: 'Crew XP sticker QR' }] }] } });
       sendText(res, 200, body, 'application/json', { 'Cache-Control': 'public, max-age=3600' });
       return true;
     }
