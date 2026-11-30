@@ -9,6 +9,7 @@ import { contentEventById, contentEventIndex, contentEvents, handleContent, hand
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
 import { createEventChat } from './event-chat.mjs';
+import { createXpCodes } from './xp-codes.mjs';
 import { createAdmin } from './admin.mjs';
 import { downloadsSummary, initDownloads } from './downloads.mjs';
 import { attachCors } from './cors.mjs';
@@ -1135,6 +1136,7 @@ function deleteCrewAccount(email) {
   saveAccounts();
   forgetCodes(email);
   social.forget(email);
+  xpCodes.forget(email);
   eventChat.forget(email);
   forgetDevices(email);
   revoked[email] = Date.now();
@@ -1823,6 +1825,17 @@ const eventChat = createEventChat({
   hasVerifiedTicket: (email, skiddleId) => social.hasVerifiedTicket(email, skiddleId),
 });
 
+// Crew XP expansion phase 1: `rcx` ENTER CODE + sticker scans (XP_CODES_LIVE, default off).
+const xpCodes = createXpCodes({
+  dataDir,
+  readSession,
+  normalizeEmail,
+  rateLimited,
+  clientIp,
+  adminKeyOk,
+  sendJson,
+});
+
 const reps = createReps({
   dataDir,
   adminKeyOk,
@@ -1871,6 +1884,7 @@ const server = createServer((req, res) => {
   if (handleAdmin(req, res, url)) return;
   attachCors(res);
   if (social.handle(req, res, url)) return;
+  if (xpCodes.handle(req, res, url)) return;
   if (eventChat.handle(req, res, url)) return;
   if (reps.handle(req, res, url)) return;
   if (wheelApiPaths.has(url.pathname)) {

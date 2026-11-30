@@ -47,6 +47,12 @@ services:
       # Per-event group chats. Unset or 0 = off. Also needs SOCIAL_LIVE=1.
       - key: EVENT_CHAT_LIVE
         sync: false
+      # Crew XP codes (`rcx` ENTER CODE) + sticker scans. Unset or 0 = off for every fan.
+      # XP_CODES_TEST_EMAILS (comma-separated) can redeem while it is off; their rows are test:true.
+      - key: XP_CODES_LIVE
+        sync: false
+      - key: XP_CODES_TEST_EMAILS
+        sync: false
       # Check-in QR links. Unset = the QR points at this service's own host (onrender.com).
       # A custom domain here also needs the app's associatedDomains / intent filter updated and a new build.
       - key: CHECKIN_LINK_BASE
