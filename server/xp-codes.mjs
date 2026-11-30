@@ -1,6 +1,7 @@
 // RECKLESS crew XP expansion, phase 1 (plan approved by Luke, 30 Nov 2026):
 //   ENTER CODE  `rcx` codes minted by RECKLESS CREW LOYALTY (newsletter, aftermovie, story, Easter egg, WhatsApp)
-//   STICKERS    QR stickers, https://recklessraves.co.uk/crew/s/<stickerId> -> this API's /crew/s/<stickerId>
+//   STICKERS    QR stickers, https://go.recklessraves.co.uk/crew/s/<stickerId> (canonical; go. is a Render custom
+//               domain on this API). Fallback: https://recklessraves.co.uk/crew/s/<id> via a Squarespace URL mapping.
 //
 // Rules (plan "Caps against farming"):
 //   - Each `rcx` code and each sticker id grants once per email.
@@ -56,6 +57,9 @@ export const xpCodeRules = {
 };
 
 export const CODE_RE = /^RCX[A-Z0-9]{3,29}$/;
+/** Canonical host for printed sticker QRs (Render custom domain on this service). */
+export const STICKER_LINK_BASE = 'https://go.recklessraves.co.uk';
+export const stickerUrl = (id) => `${STICKER_LINK_BASE}/crew/s/${id}`;
 export const STICKER_RE = /^[a-z0-9][a-z0-9_-]{1,47}$/;
 
 /** Normalises what a fan typed: upper case, spaces and dashes removed. */
@@ -332,7 +336,7 @@ export function createXpCodes(deps) {
       live: xpCodesLive(),
       rules: { weeklyCapXp: xpCodeRules.weeklyCapXp, yearlyCapXp: xpCodeRules.yearlyCapXp, week: 'ISO week, Europe/London', year: 'calendar year, Europe/London' },
       codes: Object.entries(lists.codes).map(([code, entry]) => ({ code, ...entry, redeemed: uses[code] || 0 })),
-      stickers: Object.entries(lists.stickers).map(([id, entry]) => ({ id, ...entry, xp: xpCodeRules.stickerTiers[entry.tier]?.xp ?? null, redeemed: uses[id] || 0 })),
+      stickers: Object.entries(lists.stickers).map(([id, entry]) => ({ id, ...entry, xp: xpCodeRules.stickerTiers[entry.tier]?.xp ?? null, url: stickerUrl(id), redeemed: uses[id] || 0 })),
     };
   }
 
@@ -496,7 +500,7 @@ export function createXpCodes(deps) {
     const android = stickerId
       ? `intent://crew/s/${stickerId}#Intent;scheme=recklessraves;package=com.recklessraves.app;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`
       : null;
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><meta name="apple-itunes-app" content="app-id=6834422153, app-argument=${escHtml(deep)}"><title>STICKER · RECKLESS RAVES</title>
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><meta name="apple-itunes-app" content="app-id=6834422153, app-argument=${escHtml(deep)}">${stickerId ? `<link rel="canonical" href="${escHtml(stickerUrl(stickerId))}">` : ''}<title>STICKER · RECKLESS RAVES</title>
 <style>@font-face{font-family:Unbounded;font-weight:900;src:url(/admin/fonts/Unbounded_900Black.woff) format("woff")}@font-face{font-family:"DM Sans";font-weight:400;src:url(/admin/fonts/DMSans_400Regular.woff) format("woff")}@font-face{font-family:"DM Sans";font-weight:600;src:url(/admin/fonts/DMSans_600SemiBold.woff) format("woff")}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#000;color:#fff;font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;text-align:center;padding:48px 20px;text-transform:uppercase;letter-spacing:.08em}
 h1{font-family:Unbounded,"Arial Black",sans-serif;font-weight:900;font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}.tier{display:inline-block;border:1px solid #fff;padding:6px 12px;font-weight:600;font-size:13px;margin-bottom:16px}.rule{width:40px;height:2px;background:#fff;margin:16px auto}

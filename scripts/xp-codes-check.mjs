@@ -57,6 +57,7 @@ xp.setXpCodesClock(() => now);
 /* ---------- unit: normalising + links ---------- */
 check(xp.normalizeCode(' rcx-ab12 cd ') === 'RCXAB12CD', 'normalizeCode strips spaces / dashes, upper-cases');
 const links = [
+  ['https://go.recklessraves.co.uk/crew/s/belfast-001', 'belfast-001'],
   ['https://recklessraves.co.uk/crew/s/belfast-001', 'belfast-001'],
   ['https://reckless-raves-api-30is.onrender.com/crew/s/Belfast-001/?utm=x', 'belfast-001'],
   ['recklessraves://crew/s/leg-0001', 'leg-0001'],
@@ -67,6 +68,7 @@ const links = [
   ['javascript:alert(1)//crew/s/abc', null],
   ['', null],
 ];
+check(xp.stickerUrl('belfast-001') === 'https://go.recklessraves.co.uk/crew/s/belfast-001', 'stickerUrl: canonical go.recklessraves.co.uk/crew/s/<id>');
 for (const [input, want] of links) check(xp.parseStickerLink(input) === want, `sticker link ${input || '(empty)'} -> ${want}`, xp.parseStickerLink(input));
 
 await import(new URL('../server/serve.mjs', import.meta.url));
@@ -171,6 +173,7 @@ const tester = await signIn('tester@example.com');
   check(egg?.xp === 30 && news?.xp === 20 && news?.label === 'NEWSLETTER WK 49', 'admin lists: plan XP by kind (egg 30, newsletter 20), normalised code + label');
   check(story?.expiresAt === '2026-12-03T10:00:00.000Z', 'admin lists: story code defaults to 24 h after start', story);
   check(leg?.xp === 80 && res.body?.stickers?.find((s) => s.id === 'belfast-001')?.tier === 'COMMON', 'admin lists: sticker XP from tier (LEGENDARY 80), tier upper-cased');
+  check(leg?.url === 'https://go.recklessraves.co.uk/crew/s/leg-0001', 'admin lists: sticker url is the go. canonical link', leg);
 }
 
 /* ---------- flag off ---------- */
@@ -301,6 +304,7 @@ process.env.XP_CODES_LIVE = '1';
   let res = await api('GET', '/crew/s/belfast-001');
   check(res.status === 200 && res.headers.get('content-type')?.startsWith('text/html') && res.text.includes('recklessraves://crew/s/belfast-001') && res.text.includes('+20 XP') && res.text.includes('COMMON STICKER'), '/crew/s/<id>: landing page deep-links recklessraves://crew/s/<id>, shows tier + XP');
   check(res.text.includes('intent://crew/s/belfast-001#Intent;scheme=recklessraves;package=com.recklessraves.app') && res.text.includes('recklessraves.co.uk/crew?sticker=belfast-001'), '/crew/s/<id>: Android intent link + website claim fallback');
+  check(res.text.includes('<link rel="canonical" href="https://go.recklessraves.co.uk/crew/s/belfast-001">'), '/crew/s/<id>: canonical link is go.recklessraves.co.uk');
   check(!/<script/i.test(res.text) && (res.headers.get('content-security-policy') || '').includes("default-src 'none'"), '/crew/s/<id>: no script, strict CSP');
   res = await api('GET', '/crew/s/not-a-sticker');
   check(res.status === 404 && res.text.includes('NOT LIVE YET'), '/crew/s/<unknown> -> 404 page');
@@ -309,6 +313,27 @@ process.env.XP_CODES_LIVE = '1';
   res = await api('GET', '/.well-known/apple-app-site-association');
   const aasa = JSON.parse(res.text);
   check(aasa.applinks.details[0].paths.includes('/crew/s/*') && aasa.applinks.details[0].paths.includes('/checkin/*'), 'AASA: /crew/s/* added, /checkin/* kept');
+  {
+    // Same routes when the request arrives on the go. custom domain (real Host header, not fetch).
+    const { request } = await import('node:http');
+    const viaGo = (pathname) => new Promise((resolve, reject) => {
+      const u = new URL(base);
+      const r = request({ host: u.hostname, port: u.port, path: pathname, headers: { Host: 'go.recklessraves.co.uk', 'X-Forwarded-Host': 'go.recklessraves.co.uk', 'X-Forwarded-Proto': 'https' } }, (resp) => {
+        let t = '';
+        resp.on('data', (c) => (t += c));
+        resp.on('end', () => resolve({ status: resp.statusCode, type: resp.headers['content-type'] || '', text: t }));
+      });
+      r.on('error', reject);
+      r.end();
+    });
+    const goAasa = await viaGo('/.well-known/apple-app-site-association');
+    const goPaths = JSON.parse(goAasa.text).applinks.details[0].paths;
+    check(goAasa.status === 200 && goAasa.type.startsWith('application/json') && goPaths.includes('/crew/s/*') && goPaths.includes('/checkin/*'), 'Host go.recklessraves.co.uk: AASA 200 JSON with /crew/s/* + /checkin/*');
+    const goLinks = await viaGo('/.well-known/assetlinks.json');
+    check(goLinks.type.startsWith('application/json') && (goLinks.status === 200 || goLinks.status === 404), 'Host go.recklessraves.co.uk: assetlinks.json served (404 [] until ANDROID_CERT_SHA256 is set)', goLinks.status);
+    const goPage = await viaGo('/crew/s/belfast-001');
+    check(goPage.status === 200 && goPage.text.includes('COMMON STICKER'), 'Host go.recklessraves.co.uk: /crew/s/<id> landing page');
+  }
   const pre = await fetch(`${base}/api/xp/redeem`, { method: 'OPTIONS', headers: { Origin: 'https://www.recklessraves.co.uk', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } });
   check(pre.status === 204 && pre.headers.get('access-control-allow-origin') === '*' && /authorization/i.test(pre.headers.get('access-control-allow-headers') || ''), 'CORS preflight for recklessraves.co.uk: 204, Authorization allowed');
   res = await api('POST', '/api/xp/redeem', { token: fan, json: { code: 'RCXMOVIE01' }, headers: { Origin: 'https://www.recklessraves.co.uk' } });
