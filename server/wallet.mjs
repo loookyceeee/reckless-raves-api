@@ -100,6 +100,19 @@ export const walletConfigured = () => Boolean(loadCerts());
 
 const fmt = (n) => Math.max(0, Math.floor(Number(n) || 0)).toLocaleString('en-GB');
 
+/** First merch discount on the ladder, shown until the fan has unlocked one. */
+export function unlockDiscount(cfg) {
+  const crews = cfg.crews || [];
+  const ranks = cfg.ranks || [];
+  const index = crews.findIndex((crew) => (crew.merchPercent || 0) > 0);
+  if (index < 0) return 'SOON';
+  const crew = crews[index];
+  const rank = ranks.find((item) => item.crew === index);
+  const xp = rank && Number.isFinite(rank.xp) ? rank.xp : 0;
+  return `${crew.merchPercent}% AT ${fmt(xp)} XP`;
+}
+
+
 /**
  * deps: { dataDir, secret, readSession, normalizeEmail, validEmail, existingAccount, xpFor, standing,
  *   crewConfig, handleOf, isRevoked?, rateLimited, clientIp, adminKeyOk, sendJson, publicOrigin, now? }
@@ -203,7 +216,7 @@ export function createWallet(deps) {
         ],
         auxiliaryFields: [
           { key: 'member', label: 'HANDLE', value: snap.handle ? `@${snap.handle}` : 'SET YOUR CREW HANDLE' },
-          { key: 'discount', label: 'DISCOUNT', value: snap.merch ? `${snap.merch}% OFF` : 'L4 UNLOCKS 5%', textAlignment: 'PKTextAlignmentRight' },
+          { key: 'discount', label: 'DISCOUNT', value: snap.merch ? `${snap.merch}% OFF` : unlockDiscount(crewConfig()), textAlignment: 'PKTextAlignmentRight' },
         ],
         backFields: [
           { key: 'rank', label: 'CREW RANK', value: snap.rank, changeMessage: 'NEW CREW RANK: %@' },

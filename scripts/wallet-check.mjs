@@ -180,6 +180,7 @@ async function main() {
     const testerPass = openPass(r.buf, tmp, 'tester');
     check(!testerPass.pass.barcodes, 'tester without a handle: no QR, back says set a handle');
     check(testerPass.pass.storeCard.auxiliaryFields[0].value === 'SET YOUR CREW HANDLE', 'tester: member field asks for a handle');
+    check(testerPass.pass.storeCard.auxiliaryFields[1].value === '5% AT 1,000 XP', 'tester: discount unlock is derived from the ladder (CASUAL RAVER, 1,000 XP)', testerPass.pass.storeCard.auxiliaryFields[1]);
     check(testerPass.pass.webServiceURL === 'https://go.recklessraves.co.uk/wallet/apple', 'default webServiceURL: https://go.recklessraves.co.uk/wallet/apple', testerPass.pass.webServiceURL);
     r = await call(srv.base, 'POST', '/wallet/apple/link', { as: TESTER });
     check(r.status === 200 && r.body.url.startsWith('https://go.recklessraves.co.uk/wallet/apple/add?t=w1.'), 'default add link host: go.recklessraves.co.uk', r.body?.url?.split('?')[0]);

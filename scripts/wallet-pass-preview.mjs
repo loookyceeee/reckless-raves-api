@@ -23,7 +23,7 @@ const previews = [
   {
     id: 'fresher-i',
     file: '19-wallet-pass-v2-fresher-i.png',
-    caption: 'PREVIEW · NOT PUSHED TO THE LIVE PASS · FRESHER I · LEVEL 1 · 0 XP · NO HANDLE · L4 UNLOCKS 5%',
+    caption: 'PREVIEW · NOT PUSHED TO THE LIVE PASS · FRESHER I · LEVEL 1 · 0 XP · NO HANDLE · 5% AT 1,000 XP',
     snap: { rank: 'FRESHER I', level: 1, xp: 0, levelXp: 0, nextXp: 250, merch: 0, handle: null },
     fields: {
       level: { label: 'LEVEL', value: '1' },
@@ -33,7 +33,7 @@ const previews = [
       ],
       auxiliary: [
         { label: 'HANDLE', value: 'SET YOUR CREW HANDLE' },
-        { label: 'DISCOUNT', value: 'L4 UNLOCKS 5%', right: true },
+        { label: 'DISCOUNT', value: '5% AT 1,000 XP', right: true },
       ],
     },
   },
