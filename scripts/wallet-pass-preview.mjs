@@ -13,7 +13,7 @@ const qrcode = require('qrcode-generator');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = '/workspace/rr-badges-mockups';
-const tmpDir = '/tmp/wallet-pass-v2-preview';
+const tmpDir = '/tmp/wallet-pass-v3-preview';
 mkdirSync(tmpDir, { recursive: true });
 
 const b64 = (buf, mime = 'image/png') => `data:${mime};base64,${Buffer.from(buf).toString('base64')}`;
@@ -22,36 +22,24 @@ const logo = b64(readFileSync(path.join(root, 'server/wallet/logo@3x.png')));
 const previews = [
   {
     id: 'fresher-i',
-    file: '19-wallet-pass-v2-fresher-i.png',
-    caption: 'PREVIEW · NOT PUSHED TO THE LIVE PASS · FRESHER I · LEVEL 1 · 0 XP · NO HANDLE · 5% AT 1,000 XP',
+    file: '21-wallet-pass-v3-fresher-i.png',
+    caption: 'PREVIEW · NOT PUSHED · FRESHER I · LEVEL 1 · 0 XP · NO DISCOUNT YET · 250 XP UNTIL NEXT LEVEL',
     snap: { rank: 'FRESHER I', level: 1, xp: 0, levelXp: 0, nextXp: 250, merch: 0, handle: null },
     fields: {
       level: { label: 'LEVEL', value: '1' },
-      secondary: [
-        { label: 'XP', value: '0' },
-        { label: 'TO LEVEL 2', value: '250 XP', right: true },
-      ],
-      auxiliary: [
-        { label: 'HANDLE', value: 'SET YOUR CREW HANDLE' },
-        { label: 'DISCOUNT', value: '5% AT 1,000 XP', right: true },
-      ],
+      secondary: [{ label: 'XP', value: '0' }],
+      auxiliary: [],
     },
   },
   {
     id: 'regular-i',
-    file: '19-wallet-pass-v2-regular-i.png',
-    caption: 'PREVIEW · NOT PUSHED TO THE LIVE PASS · RECKLESS REGULAR I · LEVEL 7 · 2,140 XP · @RAVE_KID · 10% OFF',
+    file: '21-wallet-pass-v3-regular-i.png',
+    caption: 'PREVIEW · NOT PUSHED · RECKLESS REGULAR I · LEVEL 7 · 2,140 XP · 10% CREW DISCOUNT · 110 XP UNTIL NEXT LEVEL',
     snap: { rank: 'RECKLESS REGULAR I', level: 7, xp: 2140, levelXp: 2000, nextXp: 2250, merch: 10, handle: 'RAVE_KID' },
     fields: {
       level: { label: 'LEVEL', value: '7' },
-      secondary: [
-        { label: 'XP', value: '2,140' },
-        { label: 'TO LEVEL 8', value: '110 XP', right: true },
-      ],
-      auxiliary: [
-        { label: 'HANDLE', value: '@RAVE_KID' },
-        { label: 'DISCOUNT', value: '10% OFF', right: true },
-      ],
+      secondary: [{ label: 'XP', value: '2,140' }],
+      auxiliary: [],
     },
   },
 ];
@@ -102,7 +90,7 @@ body{width:430px;height:932px;background:#1c1c1e;font-family:Inter,-apple-system
  <div class="hd"><div class="logo"><img src="${logo}" alt=""><span>RECKLESS CREW</span></div><div class="hf"><div class="l">${preview.fields.level.label}</div><div class="v">${preview.fields.level.value}</div></div></div>
  <div class="strip"><img src="${stripDataUri}" alt=""></div>
  <div class="row">${preview.fields.secondary.map(field).join('')}</div>
- <div class="row">${preview.fields.auxiliary.map(field).join('')}</div>
+ ${preview.fields.auxiliary.length ? `<div class="row">${preview.fields.auxiliary.map(field).join('')}</div>` : ''}
  ${qr}
 </div>
 <div class="cap">${preview.caption}</div>
@@ -125,7 +113,7 @@ function shot(htmlPath, pngPath) {
 const paths = [];
 for (const preview of previews) {
   const strips = await renderStrips(preview.snap);
-  const strip3 = path.join(outDir, `19-wallet-pass-v2-${preview.id}-strip.png`);
+  const strip3 = path.join(outDir, `21-wallet-pass-v3-${preview.id}-strip.png`);
   writeFileSync(strip3, strips['strip@3x.png']);
   const htmlPath = path.join(tmpDir, `${preview.id}.html`);
   writeFileSync(htmlPath, htmlFor(preview, b64(strips['strip@3x.png'])));

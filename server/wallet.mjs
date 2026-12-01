@@ -41,7 +41,7 @@ import { renderStrips, stripKey } from './wallet/strip.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Bump to make every registered pass refresh after a design change. */
-export const WALLET_DESIGN = 2;
+export const WALLET_DESIGN = 3;
 /** Wallet update + add-link origin. Must be HTTPS and must keep working for as long as passes are installed. */
 export const DEFAULT_WEB_SERVICE_BASE = 'https://go.recklessraves.co.uk';
 const LINK_TTL_MS = 15 * 60 * 1000;
@@ -99,19 +99,6 @@ function loadCerts() {
 export const walletConfigured = () => Boolean(loadCerts());
 
 const fmt = (n) => Math.max(0, Math.floor(Number(n) || 0)).toLocaleString('en-GB');
-
-/** First merch discount on the ladder, shown until the fan has unlocked one. */
-export function unlockDiscount(cfg) {
-  const crews = cfg.crews || [];
-  const ranks = cfg.ranks || [];
-  const index = crews.findIndex((crew) => (crew.merchPercent || 0) > 0);
-  if (index < 0) return 'SOON';
-  const crew = crews[index];
-  const rank = ranks.find((item) => item.crew === index);
-  const xp = rank && Number.isFinite(rank.xp) ? rank.xp : 0;
-  return `${crew.merchPercent}% AT ${fmt(xp)} XP`;
-}
-
 
 /**
  * deps: { dataDir, secret, readSession, normalizeEmail, validEmail, existingAccount, xpFor, standing,
@@ -210,17 +197,12 @@ export function createWallet(deps) {
         // overlay Apple's thin system font on top of it.
         secondaryFields: [
           { key: 'xp', label: 'XP', value: fmt(snap.xp), changeMessage: 'XP NOW %@' },
-          nextLevel
-            ? { key: 'next', label: `TO LEVEL ${nextLevel}`, value: `${fmt(left)} XP`, textAlignment: 'PKTextAlignmentRight' }
-            : { key: 'next', label: 'TOP LEVEL', value: 'MAXED', textAlignment: 'PKTextAlignmentRight' },
-        ],
-        auxiliaryFields: [
-          { key: 'member', label: 'HANDLE', value: snap.handle ? `@${snap.handle}` : 'SET YOUR CREW HANDLE' },
-          { key: 'discount', label: 'DISCOUNT', value: snap.merch ? `${snap.merch}% OFF` : unlockDiscount(crewConfig()), textAlignment: 'PKTextAlignmentRight' },
         ],
         backFields: [
           { key: 'rank', label: 'CREW RANK', value: snap.rank, changeMessage: 'NEW CREW RANK: %@' },
           { key: 'progress', label: 'XP PROGRESS', value: nextLevel ? `${fmt(snap.xp)} / ${fmt(snap.nextXp)} XP. ${fmt(left)} XP TO LEVEL ${nextLevel}.` : `${fmt(snap.xp)} XP. TOP LEVEL.` },
+          ...(snap.merch ? [{ key: 'discount', label: 'CREW DISCOUNT', value: `${snap.merch}% OFF` }] : []),
+          { key: 'handle', label: 'CREW HANDLE', value: snap.handle ? `@${snap.handle}` : 'SET YOUR CREW HANDLE IN THE RECKLESS APP.' },
           { key: 'earn', label: 'EARN XP', value: 'TICKETS, MERCH, CHECK-INS, CODES AND THE GAME. YOUR PASS UPDATES ITSELF.' },
           { key: 'qr', label: 'MEMBER QR', value: snap.handle ? 'SHOW THIS TO THE RECKLESS TEAM TO PULL UP YOUR CREW PROFILE.' : 'SET A CREW HANDLE IN THE RECKLESS APP TO GET YOUR MEMBER QR.' },
           { key: 'crew', label: 'YOUR CREW PAGE', value: 'https://www.recklessraves.co.uk/crew' },

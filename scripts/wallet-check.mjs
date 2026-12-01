@@ -179,8 +179,9 @@ async function main() {
     check(r.status === 200 && r.ct === 'application/vnd.apple.pkpass', 'off: tester gets a pass', r.status);
     const testerPass = openPass(r.buf, tmp, 'tester');
     check(!testerPass.pass.barcodes, 'tester without a handle: no QR, back says set a handle');
-    check(testerPass.pass.storeCard.auxiliaryFields[0].value === 'SET YOUR CREW HANDLE', 'tester: member field asks for a handle');
-    check(testerPass.pass.storeCard.auxiliaryFields[1].value === '5% AT 1,000 XP', 'tester: discount unlock is derived from the ladder (CASUAL RAVER, 1,000 XP)', testerPass.pass.storeCard.auxiliaryFields[1]);
+    check(!testerPass.pass.storeCard.auxiliaryFields || testerPass.pass.storeCard.auxiliaryFields.length === 0, 'tester: no handle or discount fields on the front', testerPass.pass.storeCard.auxiliaryFields);
+    check(!testerPass.pass.storeCard.secondaryFields.some((f) => f.key === 'next'), 'tester: no to-level field on the front');
+    check(!testerPass.pass.storeCard.backFields.some((f) => /AT \d/.test(f.value) || /UNLOCKS/.test(f.value)), 'tester: no future discount copy on the back');
     check(testerPass.pass.webServiceURL === 'https://go.recklessraves.co.uk/wallet/apple', 'default webServiceURL: https://go.recklessraves.co.uk/wallet/apple', testerPass.pass.webServiceURL);
     r = await call(srv.base, 'POST', '/wallet/apple/link', { as: TESTER });
     check(r.status === 200 && r.body.url.startsWith('https://go.recklessraves.co.uk/wallet/apple/add?t=w1.'), 'default add link host: go.recklessraves.co.uk', r.body?.url?.split('?')[0]);
@@ -219,8 +220,9 @@ async function main() {
     check(pj.storeCard.headerFields[0].label === 'LEVEL' && pj.storeCard.headerFields[0].value === '4', 'front: LEVEL 4 at 1,200 XP', pj.storeCard.headerFields);
     check(!pj.storeCard.primaryFields || pj.storeCard.primaryFields.length === 0, 'front: no primary field (rank is on the strip)', pj.storeCard.primaryFields);
     check(pj.storeCard.backFields[0].value === 'CASUAL RAVER I' && pj.storeCard.backFields[0].label === 'CREW RANK', 'back: crew rank CASUAL RAVER I', pj.storeCard.backFields[0]);
-    check(pj.storeCard.secondaryFields[0].value === '1,200' && pj.storeCard.secondaryFields[1].label === 'TO LEVEL 5' && pj.storeCard.secondaryFields[1].value === '50 XP', 'front: XP + to next level', pj.storeCard.secondaryFields);
-    check(pj.storeCard.auxiliaryFields[0].value === '@RAVE_KID' && pj.storeCard.auxiliaryFields[1].value === '5% OFF', 'front: member handle + crew discount', pj.storeCard.auxiliaryFields);
+    check(pj.storeCard.secondaryFields.length === 1 && pj.storeCard.secondaryFields[0].label === 'XP' && pj.storeCard.secondaryFields[0].value === '1,200', 'front: only XP below the bar', pj.storeCard.secondaryFields);
+    check(!pj.storeCard.auxiliaryFields || pj.storeCard.auxiliaryFields.length === 0, 'front: no handle, to-level or discount fields', pj.storeCard.auxiliaryFields);
+    check(pj.storeCard.backFields.some((f) => f.key === 'discount' && f.value === '5% OFF'), 'back: active 5% crew discount only', pj.storeCard.backFields);
     const texts = ['storeCard'].flatMap((t) => ['headerFields', 'primaryFields', 'secondaryFields', 'auxiliaryFields', 'backFields'].flatMap((f) => pj[t][f] || [])).flatMap((f) => [f.label, f.value]).concat([pj.organizationName, pj.description, pj.logoText]);
     check(texts.every((t) => t === undefined || allCaps(t) || /^https:\/\//.test(t)), 'pass text: ALL CAPS', texts.filter((t) => t && !allCaps(t)));
     check(pj.barcodes?.[0]?.format === 'PKBarcodeFormatQR' && pj.barcodes[0].message === 'recklessraves://profile/RAVE_KID' && pj.barcodes[0].altText === '@RAVE_KID', 'member QR = crew handle profile link', pj.barcodes);
