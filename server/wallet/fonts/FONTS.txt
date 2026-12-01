@@ -1,0 +1,11 @@
+Fonts bundled for the Reckless Crew Wallet pass strip (rasterised server-side).
+
+Unbounded 900 Black
+  Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+  SIL Open Font License 1.1 — see OFL-Unbounded.txt
+  Same face the app and /crew page use for display headings (Unbounded_900Black).
+
+IBM Plex Mono Medium
+  Copyright 2017 IBM Corp. (https://github.com/IBM/plex)
+  SIL Open Font License 1.1 — see OFL-IBMPlexMono.txt
+  Closest bundled stand-in for the /crew page's ui-monospace / Menlo secondary type.

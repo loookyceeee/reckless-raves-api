@@ -198,7 +198,7 @@ Admin page: `ADMIN_PASSWORD` (unset = admin off), `ASC_KEY_P8`, `ASC_KEY_ID`, `A
 
 ## Apple Wallet crew pass (`server/wallet.mjs`, off until `WALLET_LIVE=1`)
 
-A B&W, ALL CAPS `storeCard` pass: LEVEL, CREW RANK, XP, XP to the next level (plus a progress-bar strip), crew discount, and a member QR (`recklessraves://profile/<HANDLE>`, the fan's crew handle; no QR until a handle is set; override with `WALLET_QR_TEMPLATE`). Team `XY99374YG6`, pass type `PASS_TYPE_ID` (default `pass.com.recklessraves.crew`). Signed with passkit-generator from the PEM secret files `PASS_CERT_PATH`, `PASS_KEY_PATH` (`PASS_KEY_PASSPHRASE`), `PASS_WWDR_PATH`; missing files = `503 WALLET_NOT_CONFIGURED`.
+A B&W, ALL CAPS `storeCard` pass: LEVEL, XP, XP to the next level, handle and crew discount as Wallet fields (Apple renders those in the system font), plus a per-fan strip image with the crew rank in Unbounded 900 and a chunky square XP bar that regenerates when XP changes. Member QR is `recklessraves://profile/<HANDLE>` (the fan's crew handle; no QR until a handle is set; override with `WALLET_QR_TEMPLATE`). Team `XY99374YG6`, pass type `PASS_TYPE_ID` (default `pass.com.recklessraves.crew`). Signed with passkit-generator from the PEM secret files `PASS_CERT_PATH`, `PASS_KEY_PATH` (`PASS_KEY_PASSPHRASE`), `PASS_WWDR_PATH`; missing files = `503 WALLET_NOT_CONFIGURED`.
 
 - `GET /wallet/apple/status` → `{ ok, live, configured, tester? }` (Bearer optional).
 - `GET /wallet/apple/pass` (Bearer crew session) → `application/vnd.apple.pkpass`.
