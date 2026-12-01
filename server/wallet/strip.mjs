@@ -68,7 +68,7 @@ export function stripProgress(snap) {
 }
 
 export function stripKey(snap) {
-  return [snap.rank, snap.level, snap.xp, snap.nextXp, Math.round(stripProgress(snap) * 200)].join('|');
+  return [snap.rank, snap.level, snap.xp, snap.nextXp, snap.merch || 0, Math.round(stripProgress(snap) * 200)].join('|');
 }
 
 function advance(font, text, size, trackingEm) {
@@ -117,8 +117,14 @@ function layoutRank(rank, maxWidth) {
 }
 
 function kicker(snap) {
-  if (snap.nextXp === null) return `${fmt(snap.xp)} XP · TOP`;
-  return `${fmt(snap.xp)} / ${fmt(snap.nextXp)} XP`;
+  if (snap.nextXp === null) return 'MAX LEVEL';
+  const left = Math.max(0, snap.nextXp - snap.xp);
+  return `${fmt(left)} XP UNTIL NEXT LEVEL`;
+}
+
+function discountLine(snap) {
+  const merch = Number(snap.merch) || 0;
+  return merch > 0 ? `${merch}% CREW DISCOUNT` : null;
 }
 
 /** SVG of the strip in 375 x 144 point space. */
@@ -127,19 +133,29 @@ export function stripSvg(snap) {
   const barY = STRIP_HEIGHT - PAD_BOTTOM - BAR_H;
   const barW = STRIP_WIDTH - 2 * PAD_X;
   const maxRankW = barW;
-  const rank = layoutRank(snap.rank, maxRankW);
-  const labelY = PAD_TOP + capEm(mono) * LABEL_SIZE;
+  const perk = discountLine(snap);
   const rankTop = PAD_TOP + LABEL_SIZE + LABEL_GAP;
+  const perkGap = 6;
+  const perkSpace = perk ? perkGap + LABEL_SIZE : 0;
+  const rankMaxH = barY - 8 - perkSpace - rankTop;
+  let rank = layoutRank(snap.rank, maxRankW);
+  const rankHeight = (lines, size) => (lines.length - 1) * size * RANK_LINE + capEm(display) * size;
+  while (rank.size > RANK_MIN_TWO && rankHeight(rank.lines, rank.size) > rankMaxH) rank = { ...rank, size: rank.size - 1 };
+  const labelY = PAD_TOP + capEm(mono) * LABEL_SIZE;
   const parts = [];
 
   parts.push(svgText('IBM Plex Mono', 500, 'CREW RANK', PAD_X, labelY, LABEL_SIZE, LABEL_TRACK, MUTED));
-  const rightText = kicker(snap);
-  parts.push(svgText('IBM Plex Mono', 500, rightText, STRIP_WIDTH - PAD_X, labelY, LABEL_SIZE, LABEL_TRACK, MUTED, 'end'));
+  parts.push(svgText('IBM Plex Mono', 500, kicker(snap), STRIP_WIDTH - PAD_X, labelY, LABEL_SIZE, LABEL_TRACK, MUTED, 'end'));
 
   rank.lines.forEach((line, i) => {
     const baseline = rankTop + i * rank.size * RANK_LINE + capEm(display) * rank.size;
     parts.push(svgText('Unbounded', 900, line, PAD_X, baseline, rank.size, RANK_TRACK, '#fff'));
   });
+  if (perk) {
+    const lastBase = rankTop + (rank.lines.length - 1) * rank.size * RANK_LINE + capEm(display) * rank.size;
+    const perkY = lastBase + perkGap + capEm(mono) * LABEL_SIZE;
+    parts.push(svgText('IBM Plex Mono', 500, perk, PAD_X, perkY, LABEL_SIZE, LABEL_TRACK, '#fff'));
+  }
 
   // Chunky square track + solid white fill. No ticks, no rounded ends.
   parts.push(
