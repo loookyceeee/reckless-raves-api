@@ -211,12 +211,13 @@ async function main() {
     const pj = first.pass;
     check(pj.passTypeIdentifier === PASS_TYPE && pj.teamIdentifier === 'XY99374YG6', 'pass.json: pass type id + team XY99374YG6', [pj.passTypeIdentifier, pj.teamIdentifier]);
     check(pj.storeCard && !pj.generic, 'pass.json: storeCard');
-    check(pj.backgroundColor === 'rgb(0, 0, 0)' && pj.foregroundColor === 'rgb(255, 255, 255)' && pj.labelColor === 'rgb(255, 255, 255)', 'pass.json: black and white');
+    check(pj.backgroundColor === 'rgb(0, 0, 0)' && pj.foregroundColor === 'rgb(255, 255, 255)' && pj.labelColor === 'rgb(160, 160, 160)', 'pass.json: black, white values, muted labels');
     check(pj.webServiceURL === 'https://api.example.test/wallet/apple' && typeof pj.authenticationToken === 'string' && pj.authenticationToken.length >= 16, 'pass.json: webServiceURL + auth token');
     check(/^RC[A-Za-z0-9_-]{22}$/.test(pj.serialNumber) && !pj.serialNumber.includes('fan'), 'pass.json: opaque serial', pj.serialNumber);
     check(!JSON.stringify(pj).includes(FAN), 'pass.json: no email anywhere');
     check(pj.storeCard.headerFields[0].label === 'LEVEL' && pj.storeCard.headerFields[0].value === '4', 'front: LEVEL 4 at 1,200 XP', pj.storeCard.headerFields);
-    check(pj.storeCard.primaryFields[0].value === 'CASUAL RAVER I', 'front: crew rank CASUAL RAVER I', pj.storeCard.primaryFields);
+    check(!pj.storeCard.primaryFields || pj.storeCard.primaryFields.length === 0, 'front: no primary field (rank is on the strip)', pj.storeCard.primaryFields);
+    check(pj.storeCard.backFields[0].value === 'CASUAL RAVER I' && pj.storeCard.backFields[0].label === 'CREW RANK', 'back: crew rank CASUAL RAVER I', pj.storeCard.backFields[0]);
     check(pj.storeCard.secondaryFields[0].value === '1,200' && pj.storeCard.secondaryFields[1].label === 'TO LEVEL 5' && pj.storeCard.secondaryFields[1].value === '50 XP', 'front: XP + to next level', pj.storeCard.secondaryFields);
     check(pj.storeCard.auxiliaryFields[0].value === '@RAVE_KID' && pj.storeCard.auxiliaryFields[1].value === '5% OFF', 'front: member handle + crew discount', pj.storeCard.auxiliaryFields);
     const texts = ['storeCard'].flatMap((t) => ['headerFields', 'primaryFields', 'secondaryFields', 'auxiliaryFields', 'backFields'].flatMap((f) => pj[t][f] || [])).flatMap((f) => [f.label, f.value]).concat([pj.organizationName, pj.description, pj.logoText]);
@@ -314,7 +315,10 @@ async function main() {
     r = await call(srv.base, 'GET', `/wallet/apple/v1/passes/${PASS_TYPE}/${serial}`, { headers: { ...auth, 'If-Modified-Since': lastModified } });
     check(r.status === 200, 'latest pass: 200 after the change', r.status);
     const updated = r.status === 200 ? openPass(r.buf, tmp, 'updated').pass : null;
-    check(updated?.storeCard.headerFields[0].value === '6' && updated?.storeCard.primaryFields[0].value === 'CASUAL RAVER III' && updated?.storeCard.secondaryFields[0].value === '1,550', 'updated pass: LEVEL 6, CASUAL RAVER III, 1,550 XP', updated?.storeCard);
+    check(updated?.storeCard.headerFields[0].value === '6' && updated?.storeCard.backFields[0].value === 'CASUAL RAVER III' && updated?.storeCard.secondaryFields[0].value === '1,550', 'updated pass: LEVEL 6, CASUAL RAVER III, 1,550 XP', updated?.storeCard);
+    const stripBefore = readFileSync(path.join(first.dir, 'strip.png'));
+    const stripAfter = updated ? readFileSync(path.join(tmp, 'updated', 'x', 'strip.png')) : Buffer.alloc(0);
+    check(stripAfter.length > 0 && !stripBefore.equals(stripAfter), 'strip regenerates when XP / rank changes');
     check(updated?.storeCard.secondaryFields[0].changeMessage === 'XP NOW %@', 'updated pass: lock-screen change message');
     const hitsBefore = apns.hits.length;
     await sleep(2200);

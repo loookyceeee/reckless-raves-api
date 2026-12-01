@@ -31,18 +31,17 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { connect as http2connect } from 'node:http2';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PKPass } from 'passkit-generator';
 
-const require = createRequire(import.meta.url);
-const sharp = require('sharp');
+import { renderStrips, stripKey } from './wallet/strip.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Bump to make every registered pass refresh after a design change. */
-export const WALLET_DESIGN = 1;
+export const WALLET_DESIGN = 2;
 /** Wallet update + add-link origin. Must be HTTPS and must keep working for as long as passes are installed. */
 export const DEFAULT_WEB_SERVICE_BASE = 'https://go.recklessraves.co.uk';
 const LINK_TTL_MS = 15 * 60 * 1000;
@@ -190,11 +189,12 @@ export function createWallet(deps) {
       logoText: 'RECKLESS CREW',
       foregroundColor: 'rgb(255, 255, 255)',
       backgroundColor: 'rgb(0, 0, 0)',
-      labelColor: 'rgb(255, 255, 255)',
+      labelColor: 'rgb(160, 160, 160)',
       sharingProhibited: true,
       storeCard: {
         headerFields: [{ key: 'level', label: 'LEVEL', value: String(snap.level), changeMessage: 'YOU HIT LEVEL %@' }],
-        primaryFields: [{ key: 'rank', label: 'CREW RANK', value: snap.rank, changeMessage: 'NEW CREW RANK: %@' }],
+        // Rank lives on the generated strip (Unbounded 900). A primaryField would
+        // overlay Apple's thin system font on top of it.
         secondaryFields: [
           { key: 'xp', label: 'XP', value: fmt(snap.xp), changeMessage: 'XP NOW %@' },
           nextLevel
@@ -202,10 +202,11 @@ export function createWallet(deps) {
             : { key: 'next', label: 'TOP LEVEL', value: 'MAXED', textAlignment: 'PKTextAlignmentRight' },
         ],
         auxiliaryFields: [
-          { key: 'member', label: 'MEMBER', value: snap.handle ? `@${snap.handle}` : 'SET YOUR CREW HANDLE' },
-          { key: 'discount', label: 'CREW DISCOUNT', value: snap.merch ? `${snap.merch}% OFF` : 'LEVEL 4 UNLOCKS 5%', textAlignment: 'PKTextAlignmentRight' },
+          { key: 'member', label: 'HANDLE', value: snap.handle ? `@${snap.handle}` : 'SET YOUR CREW HANDLE' },
+          { key: 'discount', label: 'DISCOUNT', value: snap.merch ? `${snap.merch}% OFF` : 'L4 UNLOCKS 5%', textAlignment: 'PKTextAlignmentRight' },
         ],
         backFields: [
+          { key: 'rank', label: 'CREW RANK', value: snap.rank, changeMessage: 'NEW CREW RANK: %@' },
           { key: 'progress', label: 'XP PROGRESS', value: nextLevel ? `${fmt(snap.xp)} / ${fmt(snap.nextXp)} XP. ${fmt(left)} XP TO LEVEL ${nextLevel}.` : `${fmt(snap.xp)} XP. TOP LEVEL.` },
           { key: 'earn', label: 'EARN XP', value: 'TICKETS, MERCH, CHECK-INS, CODES AND THE GAME. YOUR PASS UPDATES ITSELF.' },
           { key: 'qr', label: 'MEMBER QR', value: snap.handle ? 'SHOW THIS TO THE RECKLESS TEAM TO PULL UP YOUR CREW PROFILE.' : 'SET A CREW HANDLE IN THE RECKLESS APP TO GET YOUR MEMBER QR.' },
@@ -218,32 +219,11 @@ export function createWallet(deps) {
   }
 
   const stripCache = new Map();
-  /** XP progress strip (375x144 points): a white outlined bar, filled to this level's progress. No text. */
+  /** Per-fan strip (375x144 points): Unbounded rank + chunky square XP bar. Regenerates when the snapshot changes. */
   async function strips(snap) {
-    const progress = snap.nextXp === null ? 1 : Math.min(1, Math.max(0, (snap.xp - snap.levelXp) / Math.max(1, snap.nextXp - snap.levelXp)));
-    const key = Math.round(progress * 200);
+    const key = stripKey(snap);
     if (stripCache.has(key)) return stripCache.get(key);
-    const out = {};
-    for (const [scale, name] of [[1, 'strip.png'], [2, 'strip@2x.png'], [3, 'strip@3x.png']]) {
-      const w = 375 * scale;
-      const h = 144 * scale;
-      const x = 16 * scale;
-      const barW = w - 2 * x;
-      const barH = 14 * scale;
-      const y = h - 26 * scale;
-      const line = Math.max(1, Math.round(1.5 * scale));
-      const ticks = Array.from({ length: 9 }, (_, i) => {
-        const tx = x + Math.round(((i + 1) * barW) / 10);
-        return `<rect x="${tx}" y="${y - 6 * scale}" width="${line}" height="${4 * scale}" fill="#fff"/>`;
-      }).join('');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
-<rect width="${w}" height="${h}" fill="#000"/>
-${ticks}
-<rect x="${x + line / 2}" y="${y + line / 2}" width="${barW - line}" height="${barH - line}" fill="none" stroke="#fff" stroke-width="${line}"/>
-<rect x="${x}" y="${y}" width="${Math.round(barW * progress)}" height="${barH}" fill="#fff"/>
-</svg>`;
-      out[name] = await sharp(Buffer.from(svg)).png().toBuffer();
-    }
+    const out = await renderStrips(snap);
     stripCache.set(key, out);
     return out;
   }
