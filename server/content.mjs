@@ -602,6 +602,55 @@ function instagramPayload() {
   };
 }
 
+const TIKTOK_USERNAME = 'recklessravesbelfast';
+const TIKTOK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+let tiktokFollowers = null;
+let tiktokRefresh = null;
+
+// Exact count lives in statsV2.followerCount (a string). stats.followerCount is rounded — do not prefer it.
+export function parseTikTokFollowers(html) {
+  const m = String(html || '').match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) return null;
+  let data;
+  try { data = JSON.parse(m[1]); } catch { return null; }
+  const info = data && data.__DEFAULT_SCOPE__ && data.__DEFAULT_SCOPE__['webapp.user-detail'] && data.__DEFAULT_SCOPE__['webapp.user-detail'].userInfo;
+  if (!info) return null;
+  const uid = info.user && info.user.uniqueId;
+  if (uid && String(uid).toLowerCase() !== TIKTOK_USERNAME) return null;
+  const raw = (info.statsV2 && info.statsV2.followerCount != null)
+    ? info.statsV2.followerCount
+    : (info.stats && info.stats.followerCount);
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() ? Number(raw) : NaN);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.floor(n);
+}
+
+export function refreshTikTok() {
+  if (tiktokRefresh) return tiktokRefresh;
+  tiktokRefresh = (async () => {
+    try {
+      const res = await fetch('https://www.tiktok.com/@' + TIKTOK_USERNAME, {
+        headers: {
+          'User-Agent': TIKTOK_UA,
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const count = parseTikTokFollowers(await res.text());
+      if (count != null) tiktokFollowers = count;
+    } catch {
+      console.error('TikTok profile fetch failed');
+    }
+  })().finally(() => { tiktokRefresh = null; });
+  return tiktokRefresh;
+}
+
+export function tiktokPayload() {
+  return { username: TIKTOK_USERNAME, followers_count: tiktokFollowers };
+}
+
 /** Read-only copy of the cached events list (admin tap-target picker). */
 export function contentEvents() {
   return (state.events || []).map((event) => ({ id: event.id, title: event.title, subtitle: event.subtitle || '', startDate: event.startDate || null }));
@@ -629,6 +678,7 @@ export function refreshContent() {
       section('products', loadProducts),
       section('events', () => loadEvents(previousEvents)),
       refreshInstagram(),
+      refreshTikTok(),
     ]);
     state.updatedAt = new Date().toISOString();
     persist();
@@ -694,7 +744,7 @@ export async function handleContent(req, res, sendJson) {
       new Promise((resolve) => setTimeout(resolve, 8000)),
     ]);
   }
-  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: state.events, products: state.products, instagram: instagramPayload(), nextDrop: nextDrop(), status: state.status };
+  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: state.events, products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
   res.setHeader('Cache-Control', 'public, max-age=300');
   sendJson(res, 200, body);
 }
