@@ -31,6 +31,7 @@ const host = process.env.HOST || '0.0.0.0';
 const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID || '';
 const folderUrl = `https://drive.google.com/drive/folders/${folderId}`;
 const photoAlbums = [
+  ['the-temple-008', 'THE TEMPLE 008'],
   ['the-warehouse-xl-halloween-special', 'THE WARE-HOUSE XL HALLOWEEN SPECIAL'],
   ['the-ignition', 'THE IGNITION'],
   ['the-temple-006', 'THE TEMPLE 006'],
@@ -286,9 +287,12 @@ function jpegSize(buffer) {
 }
 
 async function albumPhotoUrls(slug) {
-  const response = await fetch(`https://www.recklessraves.co.uk/gallery/${slug}`, { signal: AbortSignal.timeout(12000) });
+  // Squarespace caps a gallery section at 250 images, so one album page can
+  // contain several sections. Scan the whole document (and JSON-escaped URLs)
+  // and keep first-seen order, de-duplicated by URL so other albums stay intact.
+  const response = await fetch(`https://www.recklessraves.co.uk/gallery/${slug}`, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`Gallery page ${slug} failed`);
-  const html = await response.text();
+  const html = (await response.text()).replaceAll('\\/', '/');
   const seen = new Set();
   const photos = [];
   for (const match of html.matchAll(/https:\/\/images\.squarespace-cdn\.com\/content\/v1\/[^"'\\\s]+/g)) {
