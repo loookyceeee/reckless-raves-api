@@ -59,7 +59,7 @@ function metaPath() { return path.join(dataDir, 'content-meta.json'); }
 function persist() {
   try {
     writeFileSync(statePath(), JSON.stringify(state));
-    writeFileSync(metaPath(), JSON.stringify({ posters, probes }));
+    writeFileSync(metaPath(), JSON.stringify({ posters, probes, ticketLinks }));
   } catch (error) {
     console.error('Content persist failed', error instanceof Error ? error.message : error);
   }
@@ -343,6 +343,8 @@ async function skiddleApiEvent(id) {
     skiddleTicketStatus: d.ticketStatus == null ? null : String(d.ticketStatus),
     skiddleTickets: d.tickets === true,
     skiddleCancelled: String(d.cancelled) === '1',
+    // Canonical event page (full whats-on URL), for ticketsUrlFull.
+    skiddleLink: typeof d.link === 'string' ? d.link : null,
   };
 }
 
@@ -380,6 +382,92 @@ export function ticketStatusFor(ld, hotSeller) {
   return undefined;
 }
 
+// ---------- Canonical Skiddle ticket links (ticketsUrlFull) ----------
+// Skiddle's short https://www.skiddle.com/e/<id> links 301 to the full
+// /whats-on/<city>/<venue>/<name>/<id>/ URL and drop the query string, so
+// tracking tags (utm, skcampaign) added to the short link are lost. Each event
+// gets ticketsUrlFull = the canonical full URL (no query string); ticketsUrl
+// stays the short link. Sources, in order: the link Skiddle already returned
+// for this refresh (API `link`, or the page JSON-LD `url`), the 301 Location
+// of the short link (a HEAD, resolved server-side at most once per event per
+// refresh, and backed off for an hour after a failure), the last canonical URL
+// we resolved (persisted in content-meta.json), a small last-known list, and
+// finally ticketsUrl itself (non-Skiddle links, or nothing resolvable yet).
+let ticketLinks = {}; // skiddleId -> canonical full Skiddle URL
+// Last-known canonical URLs (checked with curl -I on 10 Dec 2026), used only when
+// Skiddle gives us nothing and we've never resolved the redirect ourselves.
+const KNOWN_TICKET_LINKS = {
+  '42853722': 'https://www.skiddle.com/whats-on/Belfast/THE-TEMPLE/Reckless-Raves-THE-TEMPLE-009-BOXING-DAY-SPECIAL/42853722/',
+  '43187226': 'https://www.skiddle.com/whats-on/Belfast/LOCATION-X/Reckless-Raves-LOCATION-X-NYE-SPECIAL/43187226/',
+};
+const ticketLinkRetryAt = new Map(); // skiddleId -> ms before which we don't re-resolve a failure
+const TICKET_LINK_RETRY_MS = 60 * 60 * 1000;
+
+export function canonicalSkiddleUrl(value, sid) {
+  if (typeof value !== 'string' || !value.trim() || !sid) return null;
+  let u;
+  try { u = new URL(value.trim(), 'https://www.skiddle.com/'); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  if (!/^(www\.)?skiddle\.com$/i.test(u.hostname)) return null;
+  const m = u.pathname.match(/^\/whats-on\/[^/]+\/[^/]+\/[^/]+\/(\d{6,10})\/?$/);
+  if (!m || m[1] !== String(sid)) return null;
+  const pathname = u.pathname.endsWith('/') ? u.pathname : `${u.pathname}/`;
+  return `https://www.skiddle.com${pathname}`;
+}
+
+function skiddleIdFromTicketsUrl(value) {
+  const m = String(value || '').match(/^https?:\/\/(?:www\.)?skiddle\.com\/(?:e\/|whats-on\/[^?#]*?\/)(\d{6,10})(?:[/?#]|$)/i);
+  return m ? m[1] : null;
+}
+
+async function resolveSkiddleRedirect(sid) {
+  const res = await fetch(`https://www.skiddle.com/e/${sid}`, {
+    method: 'HEAD',
+    headers: BROWSER_HEADERS,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (res.status < 300 || res.status > 399) return null;
+  return canonicalSkiddleUrl(res.headers.get('location'), sid);
+}
+
+async function ticketsUrlFullFor(sid, ld, prevEvent) {
+  const short = `https://www.skiddle.com/e/${sid}`;
+  const fromData = canonicalSkiddleUrl(ld?.skiddleLink, sid) || canonicalSkiddleUrl(ld?.url, sid);
+  if (fromData) {
+    ticketLinks[sid] = fromData;
+    return fromData;
+  }
+  const now = Date.now();
+  if ((ticketLinkRetryAt.get(sid) || 0) <= now) {
+    try {
+      const resolved = await resolveSkiddleRedirect(sid);
+      if (resolved) {
+        ticketLinks[sid] = resolved;
+        ticketLinkRetryAt.delete(sid);
+        return resolved;
+      }
+      console.error('Skiddle canonical link not resolved', sid);
+    } catch (error) {
+      console.error('Skiddle canonical link lookup failed', sid, error instanceof Error ? error.message : error);
+    }
+    ticketLinkRetryAt.set(sid, now + TICKET_LINK_RETRY_MS);
+  }
+  return ticketLinks[sid] || canonicalSkiddleUrl(prevEvent?.ticketsUrlFull, sid) || canonicalSkiddleUrl(KNOWN_TICKET_LINKS[sid], sid) || short;
+}
+
+/** ticketsUrlFull for a cached event, without any network: stored value, resolved cache, else ticketsUrl. */
+export function ticketsUrlFullOf(event) {
+  const ticketsUrl = event?.ticketsUrl ?? null;
+  const sid = event?.skiddleId ? String(event.skiddleId) : skiddleIdFromTicketsUrl(ticketsUrl);
+  if (!sid) return ticketsUrl;
+  return canonicalSkiddleUrl(event?.ticketsUrlFull, sid)
+    || canonicalSkiddleUrl(ticketLinks[sid], sid)
+    || canonicalSkiddleUrl(KNOWN_TICKET_LINKS[sid], sid)
+    || canonicalSkiddleUrl(ticketsUrl, sid)
+    || ticketsUrl;
+}
+
 // Skiddle event: official API when a key is set, else the public page's
 // JSON-LD, else the last-known copy (Skiddle's firewall challenges some
 // cloud IPs, including Render's).
@@ -413,7 +501,10 @@ async function skiddlePageEvent(id) {
     let data;
     try { data = JSON.parse(m[1]); } catch { continue; }
     for (const node of Array.isArray(data) ? data : [data]) {
-      if (node && /Event/.test(String(node['@type'])) && node.startDate) return node;
+      if (node && /Event/.test(String(node['@type'])) && node.startDate) {
+        // res.url is the page after redirects: the canonical whats-on URL when the short link redirected.
+        return node.url ? node : { ...node, url: res.url };
+      }
     }
   }
   throw new Error(`No event data for Skiddle ${id}`);
@@ -454,6 +545,7 @@ async function loadEvents(previous) {
         city: titleCase(ld.location?.address?.addressLocality || 'Belfast'),
         lineup: o.lineup || (Array.isArray(ld.performer) ? ld.performer.map((p) => p?.name).filter(Boolean) : []),
         ticketsUrl: `https://www.skiddle.com/e/${sid}`,
+        ticketsUrlFull: await ticketsUrlFullFor(sid, ld, prevById.get(sid)),
         image: null,
         skiddleImage: skiddleImageUrl(ld.image),
         poster: null,
@@ -691,7 +783,8 @@ export function initContent(dir) {
   posterDir = path.join(dir, 'posters');
   mkdirSync(posterDir, { recursive: true });
   try { state = { ...state, ...JSON.parse(readFileSync(statePath(), 'utf8')) }; } catch { /* first run */ }
-  try { ({ posters = {}, probes = {} } = JSON.parse(readFileSync(metaPath(), 'utf8'))); } catch { /* first run */ }
+  try { ({ posters = {}, probes = {}, ticketLinks = {} } = JSON.parse(readFileSync(metaPath(), 'utf8'))); } catch { /* first run */ }
+  if (!ticketLinks || typeof ticketLinks !== 'object') ticketLinks = {};
   // CONTENT_REFRESH=off keeps the cached DATA_DIR/content.json as-is (local test servers only).
   if (/^(0|off|false|no)$/i.test(String(process.env.CONTENT_REFRESH || '').trim())) return;
   void refreshContent();
@@ -744,7 +837,7 @@ export async function handleContent(req, res, sendJson) {
       new Promise((resolve) => setTimeout(resolve, 8000)),
     ]);
   }
-  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: state.events, products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
+  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: (state.events || []).map((event) => ({ ...event, ticketsUrlFull: ticketsUrlFullOf(event) })), products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
   res.setHeader('Cache-Control', 'public, max-age=300');
   sendJson(res, 200, body);
 }
