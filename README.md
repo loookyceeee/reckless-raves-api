@@ -209,3 +209,13 @@ A B&W, ALL CAPS `storeCard` pass: LEVEL and XP as Wallet fields (Apple renders t
 - Updates: after each XP Sheet refresh, and every `WALLET_SYNC_MS` (45 s) while any device is registered, each registered pass is diffed (XP, level, rank, handle). Changed passes get a new tag and an empty APNs push to `api.push.apple.com` with topic = pass type id and the pass cert as the TLS client cert. `410` drops the device.
 - Storage `DATA_DIR/wallet-apple.json` (serial → email, tag, snapshot; device → push token, serials). Account delete removes the rows. Emails never appear in passes, links or logs.
 - Check: `node scripts/wallet-check.mjs` (throwaway self-signed CA + pass cert, local HTTP/2 APNs).
+
+## Google Wallet crew pass (`server/google-wallet.mjs`, off until `GOOGLE_WALLET_LIVE=1`)
+
+The Android twin of the Apple pass: a Generic pass with the same snapshot (rank, level, XP, XP left, crew discount, member QR from the crew handle), B&W, ALL CAPS. Front: RECKLESS CREW title, the rank as header, a LEVEL | XP row and the Apple strip as the hero image. Class id `<GOOGLE_WALLET_ISSUER_ID>.reckless_crew`, object id `<issuer>.GC<hmac>` (no email). Signed with the service account key in `GOOGLE_WALLET_SA_PATH` (or `GOOGLE_WALLET_SA_JSON`); missing = `503 GOOGLE_WALLET_NOT_CONFIGURED`. Testers: `GOOGLE_WALLET_TEST_EMAILS` (while the issuer is in demo mode Google also only lets the console's test users save).
+
+- `GET /wallet/google/status` → `{ ok, live, configured, tester? }` (Bearer optional).
+- `POST /wallet/google/link` (Bearer, or `X-Admin-Key` + `{ email }`) → `{ ok, url }`, a `https://pay.google.com/gp/v/save/<jwt>` link. The class and the fan's object are upserted over the Wallet API first, so the JWT only carries the object id. `502 GOOGLE_WALLET_API` if Google refuses.
+- `GET /wallet/google/hero.png?d=&s=` (HMAC-signed snapshot, immutable) and `GET /wallet/google/logo.png`, fetched by Google from `WALLET_WEB_SERVICE_BASE`.
+- Updates: after each XP Sheet refresh and every `WALLET_SYNC_MS`, linked passes are diffed and changed objects are PUT; Google pushes them to the phone. A 404 (never saved) stops updates until a new link. Account delete sets the object INACTIVE.
+- Storage `DATA_DIR/wallet-google.json`. Check: `node scripts/google-wallet-check.mjs` (throwaway key, local fake Google).

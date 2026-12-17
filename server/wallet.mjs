@@ -586,5 +586,5 @@ export function createWallet(deps) {
     return true;
   }
 
-  return { handle, sync, forget, hasRegistrations, serialFor, authTokenFor, _store: () => store };
+  return { handle, sync, forget, hasRegistrations, serialFor, authTokenFor, snapshot, _store: () => store };
 }
