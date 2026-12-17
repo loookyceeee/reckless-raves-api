@@ -1,5 +1,5 @@
 // Crew avatar art, shared by the app (1.0.1+), the website and RECKLESS WORLD.
-// Static RGBA PNG layers per base, drawn lower first, then upper:
+// Static RGBA PNG layers per base, drawn lower first, then upper, then head (optional):
 //   GET /avatar/manifest.json
 //   GET /avatar/<male|female>/<file>.png      540×720 1x fallback
 //   GET /avatar/<male|female>/2x/<file>.png   1080×1440 retina (url2x / lower2x / upper2x)
@@ -79,7 +79,9 @@ export function avatarManifest(origin, wardrobe = []) {
     version: v,
     size: { width: 540, height: 720 },
     size2x: { width: 1080, height: 1440 },
-    order: 'Draw lower first (the legs piece, else body.lower), then upper (the outer piece, else the top piece, else body.upper).',
+    order: 'Draw lower first (the legs piece, else body.lower), then upper (the outer piece, else the top piece, else body.upper), then head (fit.head, if any) on top.',
+    slots: ['top', 'outer', 'legs', 'head'],
+    layers: ['lower', 'upper', 'head'],
     pieces: Object.fromEntries(
       Object.entries(pieces).map(([id, piece]) => [
         id,
@@ -125,4 +127,29 @@ export function handleAvatarAsset(req, res, url) {
   }
   createReadStream(file).pipe(res);
   return true;
+}
+
+/**
+ * Server-side composite of a fit for previews/checks: lower, then upper, then head on top.
+ * Same rules as the clients: legs piece else body.lower; outer piece else top piece else body.upper;
+ * head only when fit.head names a head-layer piece. fit.head null/unknown = no hat.
+ * scale 2 uses the 1080x1440 2x layers when present.
+ */
+export async function compositeAvatar(base, fit, { scale = 2 } = {}) {
+  const { createRequire } = await import('node:module');
+  const sharp = createRequire(import.meta.url)('sharp');
+  const b = BASES.includes(base) ? base : 'male';
+  const pieces = JSON.parse(readFileSync(path.join(dir, 'pieces.json'), 'utf8'));
+  const f = fit && typeof fit === 'object' ? fit : {};
+  const layerFile = (id, layer) => (id && pieces[id] && pieces[id].layer === layer ? pieces[id].file : null);
+  const lower = layerFile(f.legs, 'lower') || 'lower-body';
+  const upper = layerFile(f.outer, 'upper') || layerFile(f.top, 'upper') || 'upper-body';
+  const head = layerFile(f.head, 'head');
+  const pick = (stem) => {
+    const hi = path.join(dir, b, '2x', stem + '.png');
+    return scale === 2 && existsSync(hi) ? hi : path.join(dir, b, stem + '.png');
+  };
+  const stack = [lower, upper, ...(head ? [head] : [])];
+  const [first, ...rest] = stack.map(pick);
+  return sharp(first).composite(rest.map((input) => ({ input, top: 0, left: 0 }))).png().toBuffer();
 }

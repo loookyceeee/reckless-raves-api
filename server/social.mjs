@@ -494,7 +494,7 @@ export function createSocial(deps) {
   }
   function lookOf(email) {
     const account = existingAccount(email);
-    const fit = account?.fit && typeof account.fit === 'object' ? { top: account.fit.top ?? null, outer: account.fit.outer ?? null, legs: account.fit.legs ?? null } : { top: null, outer: null, legs: null };
+    const fit = account?.fit && typeof account.fit === 'object' ? { top: account.fit.top ?? null, outer: account.fit.outer ?? null, legs: account.fit.legs ?? null, head: account.fit.head ?? null } : { top: null, outer: null, legs: null, head: null };
     const base = account?.avatarBase === 'female' ? 'female' : 'male';
     return { avatarBase: base, fit };
   }

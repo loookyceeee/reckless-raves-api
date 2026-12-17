@@ -26,7 +26,7 @@ const out = {
     crew: crews.findIndex((crew) => crew.key === level.crew),
     step: level.step,
   })),
-  wardrobe: src.wardrobe.items.map((item) => ({ id: item.id, name: item.name, slot: item.slot, level: item.unlock_level })),
+  wardrobe: src.wardrobe.items.map((item) => ({ id: item.id, name: item.name, slot: item.slot, level: item.unlock_level, ...(item.grant_only ? { grantOnly: true } : {}) })),
   starterFit: src.wardrobe.starter_fit,
   rewards: src.digital_rewards.map((reward) => ({ ...reward, kind: 'digital' })),
   day1: src.day1

@@ -113,5 +113,10 @@
   "icon": "icon-mesh",
   "layer": "upper",
   "file": "upper-mesh"
+ },
+ "santa-hat": {
+  "icon": "icon-santa-hat",
+  "layer": "head",
+  "file": "head-santa-hat"
  }
 }
