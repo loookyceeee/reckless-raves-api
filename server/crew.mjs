@@ -175,17 +175,31 @@ export function ownedFor(email) {
   return [...out];
 }
 
+/** Slots a fit can hold. `head` is the optional new slot (SANTA HAT), drawn last, on top of upper. */
+export const FIT_SLOTS = ['top', 'outer', 'legs', 'head'];
+
+/**
+ * Grant-only pieces (grantOnly, or no unlock level) are never unlocked by level: only an Owned-tab
+ * grant (e.g. SANTA HAT, order ADVENT-XMAS-2026-SANTAHAT) makes them wearable. Before this, a null
+ * level compared as 0 and would have unlocked the piece for everyone.
+ */
+export function pieceUnlocked(piece, level, owned = []) {
+  if (owned.includes(piece.id)) return true;
+  if (piece.grantOnly || typeof piece.level !== 'number' || !Number.isFinite(piece.level)) return false;
+  return piece.level <= level;
+}
+
 /** Keeps only real pieces in their own slot that the level (or ownership) has unlocked. */
 export function validFit(fit, xp, owned = []) {
   const { level } = standing(xp);
-  const next = { top: null, outer: null, legs: null };
+  const next = { top: null, outer: null, legs: null, head: null };
   const given = fit && typeof fit === 'object' ? fit : {};
-  for (const slot of Object.keys(next)) {
+  for (const slot of FIT_SLOTS) {
     const piece = config.wardrobe.find((item) => item.id === given[slot]);
-    if (piece && piece.slot === slot && (piece.level <= level || owned.includes(piece.id))) next[slot] = piece.id;
+    if (piece && piece.slot === slot && pieceUnlocked(piece, level, owned)) next[slot] = piece.id;
   }
   // Nobody renders without a top or bottoms: an empty or clamped top/legs slot gets the
-  // starter piece (crew config starterFit: Skate Tee / Barrel Jeans, both L1). Outer stays optional.
+  // starter piece (crew config starterFit: Skate Tee / Barrel Jeans, both L1). Outer and head stay optional.
   for (const slot of ['top', 'legs']) {
     if (next[slot]) continue;
     const starter = config.wardrobe.find((item) => item.id === config.starterFit?.[slot]);
@@ -501,7 +515,7 @@ export function crewState(email, xp, account) {
     changed = true;
   }
   const { codes, changed: codesChanged } = codesFor(email, xp, level, account);
-  const unlocked = (from, to) => config.wardrobe.filter((piece) => piece.level > from && piece.level <= to).map((piece) => piece.id);
+  const unlocked = (from, to) => config.wardrobe.filter((piece) => typeof piece.level === 'number' && piece.level > from && piece.level <= to).map((piece) => piece.id);
   const levelUp =
     level > account.lastLevelSeen
       ? {

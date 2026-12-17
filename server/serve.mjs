@@ -936,13 +936,13 @@ function readSession(header) {
 }
 
 function emptyFit() {
-  return { top: null, outer: null, legs: null };
+  return { top: null, outer: null, legs: null, head: null };
 }
 
 function cleanFit(fit) {
   const next = emptyFit();
   if (!fit || typeof fit !== 'object') return next;
-  for (const slot of ['top', 'outer', 'legs']) {
+  for (const slot of ['top', 'outer', 'legs', 'head']) {
     const id = fit[slot];
     if (typeof id === 'string' && id.length > 0 && id.length < 48) next[slot] = id;
   }
@@ -1195,7 +1195,19 @@ async function handleCrewWrite(req, res) {
   await refreshLedger();
   const account = accountFor(email);
   const xp = xpFor(email);
-  if (body.fit) account.fit = validFit(cleanFit(body.fit), xp, ownedFor(email));
+  if (body.fit) {
+    const incoming = cleanFit(body.fit);
+    // Clients that don't know the head slot (app 1.0.4 and older, the current /crew page) send
+    // { top, outer, legs } only. A missing head key keeps the saved hat; only an explicit
+    // head: null (or '') takes it off.
+    if (!Object.prototype.hasOwnProperty.call(body.fit, 'head') || body.fit.head === undefined) {
+      incoming.head = account.fit && typeof account.fit.head === 'string' ? account.fit.head : null;
+    }
+    account.fit = validFit(incoming, xp, ownedFor(email));
+    // A saved outfit is the fan's choice: don't let the first-read starter reset overwrite it
+    // when this PUT is the account's first crew call.
+    account.fitSet = true;
+  }
   if (body.avatarBase !== undefined) {
     const next = validAvatarBase(body.avatarBase);
     if (!next) {

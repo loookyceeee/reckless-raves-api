@@ -1,6 +1,6 @@
 {
  "version": 2,
- "source": "reckless-crew-config/v1 updated 2026-11-21T13:15:00Z",
+ "source": "reckless-crew-config/v1 updated 2026-12-17T12:20:00Z",
  "note": "Generated from the loyalty config. Do not edit by hand: run server/scripts/sync-crew-config.mjs.",
  "crews": [
   {
@@ -274,12 +274,20 @@
    "name": "MESH JERSEY",
    "slot": "top",
    "level": 15
+  },
+  {
+   "id": "santa-hat",
+   "name": "SANTA HAT",
+   "slot": "head",
+   "level": null,
+   "grantOnly": true
   }
  ],
  "starterFit": {
   "top": "skate-tee",
   "outer": null,
-  "legs": "barrel-jeans"
+  "legs": "barrel-jeans",
+  "head": null
  },
  "rewards": [
   {
