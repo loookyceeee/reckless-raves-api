@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { withTicketStatus } from './ticket-status.mjs';
+import { withMysteryEvent, mysteryImagePath } from './mystery-event.mjs';
 
 const require = createRequire(import.meta.url);
 let sharpLib = null;
@@ -910,7 +911,7 @@ export async function handleContent(req, res, sendJson) {
       new Promise((resolve) => setTimeout(resolve, 8000)),
     ]);
   }
-  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: (state.events || []).map((event) => withTicketStatus({ ...event, ticketsUrlFull: ticketsUrlFullOf(event) })), products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
+  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: withMysteryEvent((state.events || []).map((event) => withTicketStatus({ ...event, ticketsUrlFull: ticketsUrlFullOf(event) })), Date.now(), mysteryImagePath), products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
   res.setHeader('Cache-Control', 'public, max-age=300');
   sendJson(res, 200, body);
 }
