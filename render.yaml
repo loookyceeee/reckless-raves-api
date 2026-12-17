@@ -85,6 +85,17 @@ services:
       # It is baked into every installed pass: never point it at a host that may go away.
       - key: WALLET_WEB_SERVICE_BASE
         sync: false
+      # Google Wallet crew pass (server/google-wallet.mjs). Unset or 0 = off for every fan; GOOGLE_WALLET_TEST_EMAILS can use it meanwhile.
+      # Needs the issuer id from the Google Pay & Wallet Console and a service account key that is a user on that issuer
+      # (Render secret file, e.g. /etc/secrets/google-wallet-sa.json). Missing = 503 GOOGLE_WALLET_NOT_CONFIGURED.
+      - key: GOOGLE_WALLET_LIVE
+        sync: false
+      - key: GOOGLE_WALLET_TEST_EMAILS
+        sync: false
+      - key: GOOGLE_WALLET_ISSUER_ID
+        sync: false
+      - key: GOOGLE_WALLET_SA_PATH
+        sync: false
       # iOS universal links. Unset = XY99374YG6.
       - key: APPLE_TEAM_ID
         sync: false

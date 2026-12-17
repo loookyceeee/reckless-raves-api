@@ -9,6 +9,7 @@ import { contentEventById, contentEventIndex, contentEvents, handleContent, hand
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
 import { createWallet } from './wallet.mjs';
+import { createGoogleWallet } from './google-wallet.mjs';
 import { createEventChat } from './event-chat.mjs';
 import { createXpCodes } from './xp-codes.mjs';
 import { createAdmin } from './admin.mjs';
@@ -699,6 +700,8 @@ function saveAccounts() {
 const ledgerStatus = { sheet: 'off', sheetReadAt: null, sheetError: null };
 /** Apple Wallet crew pass (server/wallet.mjs); set below, once social is ready. */
 let wallet = null;
+/** Google Wallet crew pass (server/google-wallet.mjs), GOOGLE_WALLET_LIVE; set below. */
+let googleWallet = null;
 
 function rememberLedger(map) {
   ledgerMap = map;
@@ -772,6 +775,8 @@ async function refreshLedger() {
       console.log(`XP ledger ${map.size} emails`);
       // Apple Wallet: diff each registered pass against the fresh ledger and push the changed ones.
       if (wallet?.hasRegistrations()) void wallet.sync();
+      // Google Wallet: PUT changed objects; Google pushes them to the phone.
+      if (googleWallet?.hasPasses()) void googleWallet.sync();
       return map;
     } catch (error) {
       console.error('XP ledger', error instanceof Error ? error.message : error);
@@ -1149,6 +1154,7 @@ function deleteCrewAccount(email) {
   xpCodes.forget(email);
   eventChat.forget(email);
   wallet?.forget(email);
+  googleWallet?.forget(email);
   forgetDevices(email);
   revoked[email] = Date.now();
   mkdirSync(path.dirname(revokedPath), { recursive: true });
@@ -1841,6 +1847,20 @@ wallet = createWallet({
   publicOrigin,
 });
 
+googleWallet = createGoogleWallet({
+  dataDir,
+  secret: authSecret,
+  snapshot: (email) => wallet.snapshot(email),
+  readSession,
+  normalizeEmail,
+  validEmail,
+  existingAccount,
+  rateLimited,
+  clientIp,
+  adminKeyOk,
+  sendJson,
+});
+
 const eventChat = createEventChat({
   dataDir,
   readSession,
@@ -1918,6 +1938,7 @@ const server = createServer((req, res) => {
   if (social.handle(req, res, url)) return;
   if (xpCodes.handle(req, res, url)) return;
   if (wallet.handle(req, res, url)) return;
+  if (googleWallet.handle(req, res, url)) return;
   if (eventChat.handle(req, res, url)) return;
   if (reps.handle(req, res, url)) return;
   if (wheelApiPaths.has(url.pathname)) {
@@ -2187,8 +2208,11 @@ setInterval(() => fillPending(), 5 * 60 * 1000).unref?.();
 // then diff. The sync also catches handle changes and file-only ledgers. WALLET_SYNC_MS is for checks.
 const walletSyncMs = Math.max(1000, Number(process.env.WALLET_SYNC_MS) || 45_000);
 setInterval(() => {
-  if (!wallet.hasRegistrations()) return;
-  void refreshLedger().then(() => wallet.sync());
+  if (!wallet.hasRegistrations() && !googleWallet.hasPasses()) return;
+  void refreshLedger().then(() => {
+    void wallet.sync();
+    void googleWallet.sync();
+  });
 }, walletSyncMs).unref?.();
 if (xpSheetId) setIssuedWriter(appendIssuedRows);
 if (!process.env.AUTH_SECRET) console.error('AUTH_SECRET is not set: sessions use the development secret');
