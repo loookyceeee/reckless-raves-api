@@ -19,7 +19,7 @@ import { attachCors } from './cors.mjs';
 import { avatarManifest, handleAvatarAsset } from './avatar.mjs';
 import { checkLevelUps, deviceStats, devicesForEmail, forgetDevices, initPush, pushLive, pushStatus, registerDevice, sendPush, targetTokens, unregisterDevice, validPushToken } from './push.mjs';
 import { createPushSchedule } from './push-schedule.mjs';
-import { acknowledge, explicitAvatarBase, issuedCodesFor, storedAvatarBase, codePoolStatus, crewConfig, standing, fillPending, setLoadedSheet, crewState, flushIssued, forgetCodes, initCrew, issuedQueueLength, ownedFor, setIssuedWriter, setOwnedSheet, touchDay1, validAvatarBase, validFit } from './crew.mjs';
+import { acknowledge, explicitAvatarBase, issuedCodesFor, storedAvatarBase, codePoolStatus, crewConfig, standing, fillPending, setLoadedSheet, crewState, flushIssued, forgetCodes, initCrew, issuedQueueLength, ownedFor, setIssuedWriter, setOwnedSheet, touchDay1, validAvatarBase, validFit, activeWardrobe, msUntilNextExpiry, publicCrewConfig, stripExpiredFromFit } from './crew.mjs';
 import { eventsForEmail, exportEventsSince, finishRave, initGameEvents, postPoster, startRave } from './game-events.mjs';
 import { gameXp } from './game-xp.mjs';
 
@@ -678,6 +678,7 @@ const dataDir = path.resolve(process.env.DATA_DIR || path.join(root, 'server', '
 const accountsPath = path.join(dataDir, 'accounts.json');
 const ledgerPath = path.join(dataDir, 'xp-ledger.json');
 const xpSheetId = (process.env.XP_SHEET_ID || '').trim();
+let expiredFitsCleaned = false;
 const accounts = loadAccounts();
 let ledgerMap = new Map();
 let ledgerAt = 0;
@@ -953,6 +954,9 @@ function accountFor(email) {
   const key = normalizeEmail(email);
   if (!accounts[key]) accounts[key] = { xp: 0, fit: emptyFit(), createdAt: new Date().toISOString() };
   accounts[key].fit = cleanFit(accounts[key].fit);
+  // Timed pieces (SANTA HAT from 27 Dec 2026 00:00 UK): clear them from the saved fit on every access,
+  // so crew, social and chat responses never show them and the saved state is cleaned.
+  if (stripExpiredFromFit(accounts[key].fit)) expiredFitsCleaned = true;
   accounts[key].xp = Math.max(0, Math.floor(Number(accounts[key].xp) || 0));
   const stored = validAvatarBase(accounts[key].avatarBase);
   if (stored) accounts[key].avatarBase = stored;
@@ -2028,7 +2032,8 @@ const server = createServer((req, res) => {
       res.end();
       return;
     }
-    sendJson(res, 200, { ok: true, ...crewConfig() });
+    res.setHeader('Cache-Control', 'no-cache');
+    sendJson(res, 200, { ok: true, ...publicCrewConfig() });
     return;
   }
   if (url.pathname === '/api/crew/avatar-base') {
@@ -2112,8 +2117,11 @@ const server = createServer((req, res) => {
       res.end();
       return;
     }
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    sendJson(res, 200, avatarManifest(publicOrigin(req), crewConfig().wardrobe));
+    // Never let a cache keep the manifest past the next timed-piece expiry (SANTA HAT, 27 Dec 2026 00:00 UK).
+    const untilExpiry = msUntilNextExpiry();
+    const maxAge = untilExpiry === null ? 300 : Math.max(0, Math.min(300, Math.floor(untilExpiry / 1000)));
+    res.setHeader('Cache-Control', `public, max-age=${maxAge}, must-revalidate`);
+    sendJson(res, 200, avatarManifest(publicOrigin(req), activeWardrobe()));
     return;
   }
   if (url.pathname.startsWith('/avatar/') && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -2234,6 +2242,24 @@ setInterval(() => {
 }, walletSyncMs).unref?.();
 if (xpSheetId) setIssuedWriter(appendIssuedRows);
 if (!process.env.AUTH_SECRET) console.error('AUTH_SECRET is not set: sessions use the development secret');
+
+// Timed pieces: sweep saved fits at boot and every minute, and write the cleaned accounts once.
+function sweepExpiredFits() {
+  for (const account of Object.values(accounts)) {
+    if (account && typeof account === 'object' && stripExpiredFromFit(account.fit)) expiredFitsCleaned = true;
+  }
+  if (expiredFitsCleaned) {
+    expiredFitsCleaned = false;
+    try {
+      saveAccounts();
+    } catch (error) {
+      expiredFitsCleaned = true;
+      console.error('expired fit cleanup save failed', error instanceof Error ? error.message : error);
+    }
+  }
+}
+sweepExpiredFits();
+setInterval(sweepExpiredFits, 60 * 1000).unref?.();
 
 server.listen(port, host, () => {
   console.log(`Reckless site on http://${host}:${port}`);

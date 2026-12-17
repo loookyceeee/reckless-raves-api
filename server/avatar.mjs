@@ -10,6 +10,8 @@ import { existsSync, readFileSync, readdirSync, statSync, createReadStream } fro
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { pieceExpired } from './crew.mjs';
+
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'avatar');
 const BASES = ['male', 'female'];
 
@@ -53,7 +55,9 @@ export function avatarManifest(origin, wardrobe = []) {
     const pieces = JSON.parse(readFileSync(path.join(dir, 'pieces.json'), 'utf8'));
     cached = { pieces, v: version() };
   }
-  const { pieces, v } = cached;
+  // Timed pieces (SANTA HAT from 27 Dec 2026 00:00 UK) leave the manifest once expired.
+  const pieces = Object.fromEntries(Object.entries(cached.pieces).filter(([id]) => !pieceExpired(id)));
+  const v = cached.v;
   const url = (sub, file) => `${origin}/avatar/${sub}/${file}.png?v=${v}`;
   const names = Object.fromEntries((wardrobe || []).map((item) => [item.id, item]));
   const bases = {};
@@ -144,7 +148,7 @@ export async function compositeAvatar(base, fit, { scale = 2 } = {}) {
   const layerFile = (id, layer) => (id && pieces[id] && pieces[id].layer === layer ? pieces[id].file : null);
   const lower = layerFile(f.legs, 'lower') || 'lower-body';
   const upper = layerFile(f.outer, 'upper') || layerFile(f.top, 'upper') || 'upper-body';
-  const head = layerFile(f.head, 'head');
+  const head = pieceExpired(f.head) ? null : layerFile(f.head, 'head');
   const pick = (stem) => {
     const hi = path.join(dir, b, '2x', stem + '.png');
     return scale === 2 && existsSync(hi) ? hi : path.join(dir, b, stem + '.png');
