@@ -280,7 +280,8 @@
    "name": "SANTA HAT",
    "slot": "head",
    "level": null,
-   "grantOnly": true
+   "grantOnly": true,
+   "expiresAt": "2026-12-27T00:00:00Z"
   }
  ],
  "starterFit": {

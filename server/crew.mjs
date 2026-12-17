@@ -168,11 +168,97 @@ export function ownedFor(email) {
     byKey.set(piece.name.trim().toUpperCase(), piece.id);
   }
   const out = new Set();
+  const now = Date.now();
   for (const value of ownedCache.map[email] || []) {
     const id = byKey.get(value) || byKey.get(String(value).trim().toUpperCase());
-    if (id) out.add(id);
+    // Expired pieces (SANTA HAT from 27 Dec 2026 00:00 UK) never count as owned, even if the
+    // Owned tab still lists the grant.
+    if (id && !pieceExpired(id, now)) out.add(id);
   }
   return [...out];
+}
+
+/**
+ * Timed pieces. A wardrobe piece with `expiresAt` (ISO time) is gone from that moment on: it leaves
+ * /api/crew/config and /avatar/manifest.json, drops out of every owned list, can't be equipped, and
+ * any saved fit wearing it is cleaned to null. SANTA HAT ends at midnight UK going into 27 Dec 2026
+ * (2026-12-27T00:00:00Z) even if the loaded config (e.g. a DATA_DIR copy) has no expiresAt.
+ * Test overrides: env CREW_ITEM_EXPIRY={"santa-hat":"<ISO>"|"never"} (or SANTA_HAT_EXPIRES_AT=<ISO>|never).
+ * Everything is evaluated at request time, so no cron is needed.
+ */
+const DEFAULT_EXPIRY = { 'santa-hat': '2026-12-27T00:00:00Z' };
+
+function expiryOverrides() {
+  const out = {};
+  const raw = (process.env.CREW_ITEM_EXPIRY || '').trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') for (const [id, value] of Object.entries(parsed)) out[id] = value;
+    } catch {
+      console.error('CREW_ITEM_EXPIRY is not valid JSON; ignored');
+    }
+  }
+  const hat = (process.env.SANTA_HAT_EXPIRES_AT || '').trim();
+  if (hat) out['santa-hat'] = hat;
+  return out;
+}
+
+/** Expiry time (ms) of a piece id, or null when it never expires. */
+export function pieceExpiry(id) {
+  if (!id) return null;
+  const overrides = expiryOverrides();
+  let value;
+  if (Object.prototype.hasOwnProperty.call(overrides, id)) value = overrides[id];
+  else {
+    const piece = (config.wardrobe || []).find((item) => item.id === id);
+    value = piece && typeof piece.expiresAt === 'string' ? piece.expiresAt : DEFAULT_EXPIRY[id];
+  }
+  if (value == null || /^(never|off|none)$/i.test(String(value).trim())) return null;
+  const at = Date.parse(String(value));
+  return Number.isFinite(at) ? at : null;
+}
+
+export function pieceExpired(id, now = Date.now()) {
+  const at = pieceExpiry(id);
+  return at !== null && now >= at;
+}
+
+/** Wardrobe pieces still available at `now` (expired ones are left out). */
+export function activeWardrobe(now = Date.now()) {
+  return (config.wardrobe || []).filter((piece) => !pieceExpired(piece.id, now));
+}
+
+/** The crew config as served to clients, without expired pieces. */
+export function publicCrewConfig(now = Date.now()) {
+  return { ...config, wardrobe: activeWardrobe(now) };
+}
+
+/** ms until the next piece expiry still ahead (null when none), for cache lifetimes. */
+export function msUntilNextExpiry(now = Date.now()) {
+  let next = null;
+  for (const piece of config.wardrobe || []) {
+    const at = pieceExpiry(piece.id);
+    if (at !== null && at > now && (next === null || at < next)) next = at;
+  }
+  for (const id of Object.keys(DEFAULT_EXPIRY)) {
+    const at = pieceExpiry(id);
+    if (at !== null && at > now && (next === null || at < next)) next = at;
+  }
+  return next === null ? null : next - now;
+}
+
+/** Sets expired pieces in a saved fit to null. Returns true when the fit changed. */
+export function stripExpiredFromFit(fit, now = Date.now()) {
+  if (!fit || typeof fit !== 'object') return false;
+  let changed = false;
+  for (const slot of FIT_SLOTS) {
+    if (typeof fit[slot] === 'string' && pieceExpired(fit[slot], now)) {
+      fit[slot] = null;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /** Slots a fit can hold. `head` is the optional new slot (SANTA HAT), drawn last, on top of upper. */
@@ -184,6 +270,7 @@ export const FIT_SLOTS = ['top', 'outer', 'legs', 'head'];
  * level compared as 0 and would have unlocked the piece for everyone.
  */
 export function pieceUnlocked(piece, level, owned = []) {
+  if (pieceExpired(piece.id)) return false;
   if (owned.includes(piece.id)) return true;
   if (piece.grantOnly || typeof piece.level !== 'number' || !Number.isFinite(piece.level)) return false;
   return piece.level <= level;
@@ -502,12 +589,14 @@ export function explicitAvatarBase(account) {
 export function crewState(email, xp, account) {
   const { level, crew } = standing(xp);
   const owned = ownedFor(email);
+  const fitBefore = JSON.stringify(account.fit ?? null);
   if (!account.fitSet) {
     account.fit = { ...(config.starterFit || {}) };
     account.fitSet = true;
   }
   account.fit = validFit(account.fit, xp, owned);
-  let changed = touchDay1(account);
+  // Persist a fit that lost an expired piece (or was clamped), so saved state stays clean.
+  let changed = touchDay1(account) || JSON.stringify(account.fit) !== fitBefore;
   if (typeof account.lastLevelSeen !== 'number') {
     // First sign-in: everything above level 1 counts as new, so the popup shows once.
     account.lastLevelSeen = 1;
