@@ -87,6 +87,9 @@ export function createAdmin(deps) {
     social,
     eventChat,
     pushSchedule,
+    ticketStatusAdminView,
+    setTicketStatusOverride,
+    refreshTicketStatus,
   } = deps;
 
   const auditPath = path.join(dataDir, 'admin-audit.jsonl');
@@ -502,6 +505,7 @@ ${message ? `<p class="msg err">${esc(message)}</p>` : ''}
     if (route === '/push/schedule') return scheduleHttp(req, res, url, session);
     if (req.method === 'GET') {
       if (route === '/stats') return json(res, 200, { ok: true, ...stats() });
+      if (route === '/ticket-status' && ticketStatusAdminView) return json(res, 200, { ok: true, ...ticketStatusAdminView() });
       if (route === '/push/targets') return json(res, 200, { ok: true, targets: tapTargets(), audiences: AUDIENCES, titleMax: TITLE_MAX, bodyMax: BODY_MAX, defaultTestEmail: DEFAULT_TEST_EMAIL, live: pushLive() });
       if (route === '/push/history') return json(res, 200, { ok: true, history: readJsonl(historyPath, 30) });
       if (route === '/audit') return json(res, 200, { ok: true, audit: readJsonl(auditPath, 20) });
@@ -543,6 +547,17 @@ ${message ? `<p class="msg err">${esc(message)}</p>` : ''}
       return json(res, 400, { ok: false, error: 'BODY' });
     }
 
+    if (route === '/ticket-status' && setTicketStatusOverride) {
+      // { event: <app id or skiddle id>, status: 'onsale'|'sellingfast'|'soldout'|'hide'|'auto' }
+      const result = setTicketStatusOverride(body?.event, body?.status);
+      if (!result.ok) return json(res, 400, result);
+      audit(req, 'ticket_status_override', { event: String(body?.event || ''), status: String(body?.status || '') });
+      return json(res, 200, { ...result, ...ticketStatusAdminView() });
+    }
+    if (route === '/ticket-status/refresh' && refreshTicketStatus) {
+      await refreshTicketStatus();
+      return json(res, 200, { ok: true, ...ticketStatusAdminView() });
+    }
     if (route === '/push/check') {
       const count = targetTokens({ all: true }).length;
       audit(req, 'push_check', { count });

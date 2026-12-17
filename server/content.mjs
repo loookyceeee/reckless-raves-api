@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, s
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { withTicketStatus } from './ticket-status.mjs';
 
 const require = createRequire(import.meta.url);
 let sharpLib = null;
@@ -52,6 +53,9 @@ let state = { updatedAt: null, records: [], events: [], products: [], status: {}
 let posters = {}; // key -> { source, kind }
 let probes = {}; // drive file id -> { width, height }
 let refreshing = null;
+const hotSellerById = new Map(); // skiddleId -> Skiddle search API hotSeller (read by ticket-status.mjs)
+export function skiddleHotSeller(sid) { return hotSellerById.get(String(sid)); }
+export function cachedEventsFull() { return (state.events || []).map((event) => ({ id: event.id, skiddleId: event.skiddleId, title: event.title })); }
 
 function statePath() { return path.join(dataDir, 'content.json'); }
 function metaPath() { return path.join(dataDir, 'content-meta.json'); }
@@ -551,8 +555,8 @@ async function loadEvents(previous) {
         poster: null,
         dataSource: ld.seeded ? 'seed' : SKIDDLE_KEY && !ld['@type'] ? 'skiddle-api' : 'skiddle-page',
       };
-      const ticketStatus = ticketStatusFor(ld, hotSellers.get(sid));
-      if (ticketStatus) event.ticketStatus = ticketStatus;
+      // ticketStatus is added at response time by ticket-status.mjs (Skiddle ticket box).
+      if (hotSellers.has(sid)) hotSellerById.set(sid, hotSellers.get(sid));
       let poster = null;
       try { poster = await drivePosterFor(event, folders); } catch (error) {
         console.error('Drive poster failed', sid, error instanceof Error ? error.message : error);
@@ -906,7 +910,7 @@ export async function handleContent(req, res, sendJson) {
       new Promise((resolve) => setTimeout(resolve, 8000)),
     ]);
   }
-  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: (state.events || []).map((event) => ({ ...event, ticketsUrlFull: ticketsUrlFullOf(event) })), products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
+  const body = { ok: true, updatedAt: state.updatedAt, refreshMinutes: REFRESH_MS / 60000, records: state.records, events: (state.events || []).map((event) => withTicketStatus({ ...event, ticketsUrlFull: ticketsUrlFullOf(event) })), products: state.products, instagram: instagramPayload(), tiktok: tiktokPayload(), nextDrop: nextDrop(), status: state.status };
   res.setHeader('Cache-Control', 'public, max-age=300');
   sendJson(res, 200, body);
 }

@@ -8,10 +8,11 @@ API server for the Reckless Raves app and website: content, posters, gallery, cr
   `followers_count` is a number only when env `BEHOLD_FEED_URL` is a Behold JSON feed that returns `followersCount`; it is `null` when that URL is unset, unreachable, or has no count. Records, events, and products do not depend on it.
   Each event includes `skiddleImage` (the Skiddle image URL) when Skiddle sent one. `image` stays the Drive poster when that exists, and otherwise the processed Skiddle poster.
   `nextDrop` comes from env `NEXT_DROP` (JSON or a bare ISO date), `/data/next-drop.json`, or the bundled `server/next-drop.json` (RCKLS019, 12 Dec 2026 14:00 Europe/London, clothing shop). It is omitted when unset, invalid, or already past.
-  Each event may carry `ticketStatus`: `"soldout"` (Skiddle single-event API
-  `ticketStatus === "0"` with `tickets: true`) or `"sellingfast"` (Skiddle search
-  API `hotSeller: true`). Omitted otherwise, for cancelled events, and whenever
-  the data came from the Skiddle page or seed fallback instead of the API.
+  Each event carries `ticketStatus`: `"onsale"` | `"sellingfast"` | `"soldout"`, for the website's SELLING FAST / SOLD OUT badges.
+  Source: Skiddle's public ticket box feed (`https://api.skiddle.com/v3/ticketbox?liId=<skiddle id>&pub_key=…`, the JSON behind the Buy Tickets box), refreshed every 15 minutes (`server/ticket-status.mjs`).
+  `"soldout"` only when every ticket type is sold out; `"sellingfast"` only when the final (dearest) tier is on sale or Skiddle's search API `hotSeller` flag is set; otherwise `"onsale"`.
+  The field is left out when there is no ticket box data less than 60 minutes old, and for cancelled events.
+  Manual override per event (app id or Skiddle id): env `TICKET_STATUS_OVERRIDES` (JSON, e.g. `{"temple-009":"sellingfast"}`) or admin `GET/POST /admin/api/ticket-status` (`{ "event": "temple-009", "status": "onsale|sellingfast|soldout|hide|auto" }`, stored in `/data/ticket-status-overrides.json`; admin wins over env; `auto` clears; `hide` omits the field). `POST /admin/api/ticket-status/refresh` refetches now.
   CORS (`Access-Control-Allow-Origin: *`) is applied to every response, including errors and cached poster/content paths.
 - `POST /api/submit` – track upload to the Drive submissions folder (50MB cap unchanged). 5 requests per IP per hour; the next returns `429 { ok: false, error: "RATE_LIMIT" }` before the file is parsed.
 - `GET /api/poster/<file>[?w=360|540|720]` – posters; `w` serves a cached phone-size JPEG.

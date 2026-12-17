@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { contentEventById, contentEventCatalog, contentEventIndex, contentEvents, handleContent, handlePoster, initContent } from './content.mjs';
+import { cachedEventsFull, contentEventById, contentEventCatalog, contentEventIndex, contentEvents, handleContent, handlePoster, initContent, skiddleHotSeller } from './content.mjs';
+import { initTicketStatus, refreshTicketStatus, setTicketStatusOverride, ticketStatusAdminView } from './ticket-status.mjs';
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
 import { createWallet } from './wallet.mjs';
@@ -1928,6 +1929,9 @@ const handleAdmin = createAdmin({
   social,
   eventChat,
   pushSchedule,
+  ticketStatusAdminView,
+  setTicketStatusOverride,
+  refreshTicketStatus,
 });
 
 const server = createServer((req, res) => {
@@ -2196,6 +2200,7 @@ const server = createServer((req, res) => {
 launchReset();
 loadLedgerFile();
 initContent(dataDir);
+initTicketStatus(dataDir, { events: cachedEventsFull, hotSeller: skiddleHotSeller });
 eventChat.sweep();
 initCrew(dataDir);
 initGameEvents(dataDir);
