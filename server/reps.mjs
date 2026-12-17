@@ -23,8 +23,17 @@
 // is that account's events, ranks and reward progress. rewardsEarned lists the
 // tier ids (half-off / guestlist / guestlist-plus at 800 / 1000 / 2000) and
 // top3-merch when rank is 1, 2 or 3. nextReward.pointsNeeded is how many points
-// are still short of the next tier. merchCode on each event stays null until a
-// later change fills it from the loyalty code pool.
+// are still short of the next tier. rewardsEarned is a list of objects
+// { id, label, points } and, for top 3, { id: 'top3-merch', label, place, code }:
+// the app (1.0.3 / 1.0.4) only reads reward objects and shows reward.code.
+//
+// Top-3 25% merch codes: server/rep-rewards.json is the seed (all pending_load /
+// reserved). Admin changes live in DATA_DIR/rep-rewards.json, written by
+// GET/POST /api/reps/admin/rewards (X-Admin-Key). A code is returned only when
+// its row is squarespaceStatus=loaded AND status=issued, the event has final
+// standings recorded (finals[eventId], by repId), this rep holds that place in
+// them, and the code has not expired or been redeemed. merchCode repeats that
+// code, else null.
 // Link attempts are limited to 10 per account per hour.
 //
 // GET /api/reps/links and DELETE /api/reps/links/<repId> use the admin key, so a
@@ -39,6 +48,7 @@
 // defaults, and "listing" for the listing page.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const REP_REWARDS = [
   { id: 'half-off', label: '50% OFF', points: 800, qty: 50 },
@@ -148,15 +158,17 @@ export function repDisplayName(name) {
  * @param {number} points
  * @param {number} rank
  */
-export function repRewardView(points, rank) {
+export function repRewardView(points, rank, merchCode = null) {
   const rewardsEarned = [];
   let nextReward = null;
   for (const reward of REP_REWARDS) {
-    if (points >= reward.points) rewardsEarned.push(reward.id);
+    if (points >= reward.points) rewardsEarned.push({ id: reward.id, label: reward.label, points: reward.points });
     else if (!nextReward) nextReward = { id: reward.id, label: reward.label, pointsNeeded: reward.points - points };
   }
-  if (rank <= 3) rewardsEarned.push(TOP3_MERCH_ID);
-  return { rewardsEarned, nextReward, merchCode: null };
+  if (rank <= 3) {
+    rewardsEarned.push({ id: TOP3_MERCH_ID, label: '25% OFF MERCH', place: rank, code: typeof merchCode === 'string' && merchCode ? merchCode : null });
+  }
+  return { rewardsEarned, nextReward, merchCode: rank <= 3 && typeof merchCode === 'string' && merchCode ? merchCode : null };
 }
 
 function listingRepUrl(skiddleId) {
@@ -340,22 +352,220 @@ export function createReps(deps) {
     return rankReps(reps).map(({ displayName, tickets, points, rank }) => ({ displayName, tickets, points, rank }));
   }
 
+  /* ---------- top-3 25% merch codes ---------- */
+  const rewardsSeedPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rep-rewards.json');
+  const rewardsPath = path.join(dataDir, 'rep-rewards.json');
+  const CODE_RE = /^REP25[A-Z0-9]{8}$/;
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const SQ_STATUSES = new Set(['pending_load', 'loaded', 'disabled']);
+  const ROW_STATUSES = new Set(['reserved', 'issue_pending', 'issued', 'redeemed']);
+
+  function cleanRewardStore(raw) {
+    const codes = [];
+    for (const row of Array.isArray(raw?.codes) ? raw.codes : []) {
+      if (!row || typeof row !== 'object') continue;
+      const eventId = String(row.eventId || '');
+      const place = Number(row.place);
+      const code = String(row.code || '').trim().toUpperCase();
+      if (!EVENT_ID_RE.test(eventId) || ![1, 2, 3].includes(place) || !CODE_RE.test(code)) continue;
+      codes.push({
+        eventId,
+        skiddleId: String(row.skiddleId || ''),
+        eventName: String(row.eventName || ''),
+        eventDate: DATE_RE.test(String(row.eventDate || '')) ? String(row.eventDate) : null,
+        place,
+        code,
+        percent: Number(row.percent) || 25,
+        scope: String(row.scope || 'merch_only'),
+        squarespaceStatus: SQ_STATUSES.has(row.squarespaceStatus) ? row.squarespaceStatus : 'pending_load',
+        status: ROW_STATUSES.has(row.status) ? row.status : 'reserved',
+        expiresAt: DATE_RE.test(String(row.expiresAt || '')) ? String(row.expiresAt) : null,
+        loadedAt: typeof row.loadedAt === 'string' ? row.loadedAt : null,
+      });
+    }
+    const finals = {};
+    const rawFinals = raw?.finals && typeof raw.finals === 'object' && !Array.isArray(raw.finals) ? raw.finals : {};
+    for (const [eventId, fin] of Object.entries(rawFinals)) {
+      if (!EVENT_ID_RE.test(eventId) || !fin || !Array.isArray(fin.places)) continue;
+      const places = [];
+      for (const p of fin.places) {
+        const place = Number(p?.place);
+        const repId = String(p?.repId || '');
+        if (![1, 2, 3].includes(place) || !REP_ID_RE.test(repId)) continue;
+        places.push({
+          place,
+          repId,
+          displayName: typeof p.displayName === 'string' ? p.displayName.slice(0, 40) : '',
+          tickets: Number.isInteger(p.tickets) && p.tickets >= 0 ? p.tickets : 0,
+          points: typeof p.points === 'number' && Number.isFinite(p.points) && p.points >= 0 ? p.points : 0,
+        });
+      }
+      finals[eventId] = { recordedAt: typeof fin.recordedAt === 'string' ? fin.recordedAt : null, places };
+    }
+    return { codes, finals };
+  }
+
+  function loadRewards() {
+    for (const file of [rewardsPath, rewardsSeedPath]) {
+      try {
+        return cleanRewardStore(JSON.parse(readFileSync(file, 'utf8')));
+      } catch {
+        // fall through to the seed, then to an empty store
+      }
+    }
+    return { codes: [], finals: {} };
+  }
+
+  // Expiry dates are UK dates; a code works through the end of expiresAt in Europe/London.
+  function londonToday(ms = Date.now()) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  }
+
+  function finalPlace(eventId, repId) {
+    const fin = loadRewards().finals[eventId];
+    if (!fin) return null;
+    return fin.places.find((p) => p.repId === repId) || null;
+  }
+
+  /** The code for this rep on this event, or null. Only final standings + loaded + issued count. */
+  function merchCodeFor(eventId, repId) {
+    const store = loadRewards();
+    const fin = store.finals[eventId];
+    if (!fin) return null;
+    const mine = fin.places.find((p) => p.repId === repId);
+    if (!mine) return null;
+    const row = store.codes.find((c) => c.eventId === eventId && c.place === mine.place);
+    if (!row) return null;
+    if (row.squarespaceStatus !== 'loaded' || row.status !== 'issued') return null;
+    if (row.expiresAt && londonToday() > row.expiresAt) return null;
+    return row.code;
+  }
+
+  function rewardsSummary() {
+    const store = loadRewards();
+    return {
+      ok: true,
+      codes: store.codes.map((c) => ({
+        ...c,
+        finalsRecorded: Boolean(store.finals[c.eventId]),
+        served: c.squarespaceStatus === 'loaded' && c.status === 'issued' && Boolean(store.finals[c.eventId]) && !(c.expiresAt && londonToday() > c.expiresAt),
+      })),
+      finals: Object.fromEntries(Object.entries(store.finals).map(([eventId, fin]) => [eventId, {
+        recordedAt: fin.recordedAt,
+        places: fin.places.map(({ place, repId, displayName, tickets, points }) => ({ place, repId, displayName, tickets, points })),
+      }])),
+    };
+  }
+
+  function updateRewards(body) {
+    const store = loadRewards();
+    const now = new Date().toISOString();
+    const errors = [];
+    if (body.codes != null) {
+      if (!Array.isArray(body.codes) || body.codes.length > 100) return { status: 400, body: { ok: false, error: 'CODES' } };
+      body.codes.forEach((patch, index) => {
+        const code = String(patch?.code || '').trim().toUpperCase();
+        const row = store.codes.find((c) => c.code === code);
+        if (!row) return errors.push({ index, error: 'UNKNOWN_CODE' });
+        if (patch.squarespaceStatus != null) {
+          if (!SQ_STATUSES.has(patch.squarespaceStatus)) return errors.push({ index, code, error: 'SQUARESPACE_STATUS' });
+          row.squarespaceStatus = patch.squarespaceStatus;
+          if (patch.squarespaceStatus === 'loaded' && !row.loadedAt) row.loadedAt = typeof patch.loadedAt === 'string' ? patch.loadedAt : now;
+        }
+        if (patch.status != null) {
+          if (!ROW_STATUSES.has(patch.status)) return errors.push({ index, code, error: 'STATUS' });
+          row.status = patch.status;
+        }
+        if (patch.expiresAt != null) {
+          if (!DATE_RE.test(String(patch.expiresAt))) return errors.push({ index, code, error: 'EXPIRES_AT' });
+          row.expiresAt = String(patch.expiresAt);
+        }
+        return null;
+      });
+    }
+    if (body.finals != null) {
+      if (typeof body.finals !== 'object' || Array.isArray(body.finals)) return { status: 400, body: { ok: false, error: 'FINALS' } };
+      for (const [eventId, fin] of Object.entries(body.finals)) {
+        if (!EVENT_ID_RE.test(eventId) || !store.codes.some((c) => c.eventId === eventId)) { errors.push({ eventId, error: 'EVENT' }); continue; }
+        if (fin === null) { delete store.finals[eventId]; continue; }
+        const places = Array.isArray(fin?.places) ? fin.places : null;
+        if (!places || !places.length || places.length > 3) { errors.push({ eventId, error: 'PLACES' }); continue; }
+        const seenPlace = new Set();
+        const seenRep = new Set();
+        const clean = [];
+        let bad = false;
+        for (const p of places) {
+          const place = Number(p?.place);
+          const repId = String(p?.repId ?? '').trim();
+          if (![1, 2, 3].includes(place) || !REP_ID_RE.test(repId) || seenPlace.has(place) || seenRep.has(repId)) { bad = true; break; }
+          seenPlace.add(place);
+          seenRep.add(repId);
+          clean.push({
+            place,
+            repId,
+            displayName: typeof p.displayName === 'string' ? p.displayName.trim().slice(0, 40) : '',
+            tickets: Number.isInteger(p.tickets) && p.tickets >= 0 ? p.tickets : 0,
+            points: typeof p.points === 'number' && Number.isFinite(p.points) && p.points >= 0 ? p.points : 0,
+          });
+        }
+        if (bad) { errors.push({ eventId, error: 'PLACES' }); continue; }
+        clean.sort((a, b) => a.place - b.place);
+        store.finals[eventId] = { recordedAt: now, places: clean };
+      }
+    }
+    if (errors.length) return { status: 400, body: { ok: false, error: 'ROWS', errors } };
+    writeAtomic(rewardsPath, JSON.stringify(store, null, 2));
+    console.log(`reps rewards updated codes=${store.codes.length} finals=${Object.keys(store.finals).length}`);
+    return { status: 200, body: rewardsSummary() };
+  }
+
   function personalView(repId) {
     let displayName = null;
     const events = [];
+    const seen = new Set();
     for (const event of storedEvents()) {
       const mine = rankReps(event.reps).find((rep) => rep.repId === repId);
       if (!mine) continue;
       if (!displayName) displayName = mine.displayName;
+      const eventId = String(event.eventId);
+      seen.add(eventId);
+      // Once final standings are recorded, the final place decides the top-3 reward.
+      const fin = finalPlace(eventId, repId);
+      const locked = Boolean(loadRewards().finals[eventId]);
+      const view = repRewardView(mine.points, mine.rank, merchCodeFor(eventId, repId));
+      if (locked) {
+        view.rewardsEarned = view.rewardsEarned.filter((reward) => reward.id !== TOP3_MERCH_ID);
+        if (fin) view.rewardsEarned.push({ id: TOP3_MERCH_ID, label: '25% OFF MERCH', place: fin.place, code: merchCodeFor(eventId, repId) });
+        view.finalRank = fin ? fin.place : null;
+      }
       events.push({
-        eventId: String(event.eventId),
+        eventId,
         tickets: mine.tickets,
         points: mine.points,
         rank: mine.rank,
-        ...repRewardView(mine.points, mine.rank),
+        ...view,
       });
     }
-    if (!displayName) return null;
+    // Finished events drop off the snapshot. A rep in recorded final standings
+    // still sees that event, its final place and (once loaded) the code.
+    const store = loadRewards();
+    for (const [eventId, fin] of Object.entries(store.finals)) {
+      if (seen.has(eventId)) continue;
+      const mine = fin.places.find((p) => p.repId === repId);
+      if (!mine) continue;
+      if (!displayName && mine.displayName) displayName = mine.displayName;
+      const code = merchCodeFor(eventId, repId);
+      const view = repRewardView(mine.points, mine.place, code);
+      events.push({
+        eventId,
+        tickets: mine.tickets,
+        points: mine.points,
+        rank: mine.place,
+        ...view,
+        finalRank: mine.place,
+      });
+    }
+    if (!displayName && !events.length) return null;
     return { displayName, events };
   }
 
@@ -668,7 +878,8 @@ export function createReps(deps) {
   function handle(req, res, url) {
     const { pathname } = url;
     const linkItem = /^\/api\/reps\/links\/(\d{1,20})$/.exec(pathname);
-    const owned = pathname === '/api/reps' || pathname === '/api/reps/link' || pathname === '/api/reps/me' || pathname === '/api/reps/links' || linkItem;
+    const rewardsAdmin = pathname === '/api/reps/admin/rewards';
+    const owned = pathname === '/api/reps' || pathname === '/api/reps/link' || pathname === '/api/reps/me' || pathname === '/api/reps/links' || linkItem || rewardsAdmin;
     if (!owned) return false;
     res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') {
@@ -699,6 +910,25 @@ export function createReps(deps) {
         getMe(req, res);
         return true;
       }
+    } else if (rewardsAdmin) {
+      if (!requireAdmin(req, res)) return true;
+      if (req.method === 'GET') {
+        sendJson(res, 200, rewardsSummary());
+        return true;
+      }
+      if (req.method === 'POST') {
+        readBody(req, 64 * 1024).then((read) => {
+          if (read.status) {
+            sendJson(res, read.status, read.body);
+            return;
+          }
+          const result = updateRewards(read.body);
+          sendJson(res, result.status, result.body);
+        }).catch((error) => report(res, error));
+        return true;
+      }
+      rejectMethod(req, res);
+      return true;
     } else if (pathname === '/api/reps/links') {
       if (req.method === 'GET') {
         getLinks(req, res);
