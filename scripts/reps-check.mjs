@@ -185,17 +185,17 @@ function hidesRepIds(text) {
 
 const REWARD_AT = new Map([
   ['0:4', { rewardsEarned: [], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 800 }, merchCode: null }],
-  ['400:3', { rewardsEarned: ['top3-merch'], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 400 }, merchCode: null }],
+  ['400:3', { rewardsEarned: [{ id: 'top3-merch', label: '25% OFF MERCH', place: 3, code: null }], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 400 }, merchCode: null }],
   ['799:4', { rewardsEarned: [], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 1 }, merchCode: null }],
-  ['800:1', { rewardsEarned: ['half-off', 'top3-merch'], nextReward: { id: 'guestlist', label: 'GUESTLIST', pointsNeeded: 200 }, merchCode: null }],
-  ['900:4', { rewardsEarned: ['half-off'], nextReward: { id: 'guestlist', label: 'GUESTLIST', pointsNeeded: 100 }, merchCode: null }],
-  ['1000:2', { rewardsEarned: ['half-off', 'guestlist', 'top3-merch'], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 1000 }, merchCode: null }],
-  ['1230:2', { rewardsEarned: ['half-off', 'guestlist', 'top3-merch'], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 770 }, merchCode: null }],
-  ['1500:1', { rewardsEarned: ['half-off', 'guestlist', 'top3-merch'], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 500 }, merchCode: null }],
-  ['1999:5', { rewardsEarned: ['half-off', 'guestlist'], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 1 }, merchCode: null }],
-  ['2000:3', { rewardsEarned: ['half-off', 'guestlist', 'guestlist-plus', 'top3-merch'], nextReward: null, merchCode: null }],
-  ['2500:5', { rewardsEarned: ['half-off', 'guestlist', 'guestlist-plus'], nextReward: null, merchCode: null }],
-  ['50:2', { rewardsEarned: ['top3-merch'], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 750 }, merchCode: null }],
+  ['800:1', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'top3-merch', label: '25% OFF MERCH', place: 1, code: null }], nextReward: { id: 'guestlist', label: 'GUESTLIST', pointsNeeded: 200 }, merchCode: null }],
+  ['900:4', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }], nextReward: { id: 'guestlist', label: 'GUESTLIST', pointsNeeded: 100 }, merchCode: null }],
+  ['1000:2', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }, { id: 'top3-merch', label: '25% OFF MERCH', place: 2, code: null }], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 1000 }, merchCode: null }],
+  ['1230:2', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }, { id: 'top3-merch', label: '25% OFF MERCH', place: 2, code: null }], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 770 }, merchCode: null }],
+  ['1500:1', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }, { id: 'top3-merch', label: '25% OFF MERCH', place: 1, code: null }], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 500 }, merchCode: null }],
+  ['1999:5', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }], nextReward: { id: 'guestlist-plus', label: 'GUESTLIST +1', pointsNeeded: 1 }, merchCode: null }],
+  ['2000:3', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }, { id: 'guestlist-plus', label: 'GUESTLIST +1', points: 2000 }, { id: 'top3-merch', label: '25% OFF MERCH', place: 3, code: null }], nextReward: null, merchCode: null }],
+  ['2500:5', { rewardsEarned: [{ id: 'half-off', label: '50% OFF', points: 800 }, { id: 'guestlist', label: 'GUESTLIST', points: 1000 }, { id: 'guestlist-plus', label: 'GUESTLIST +1', points: 2000 }], nextReward: null, merchCode: null }],
+  ['50:2', { rewardsEarned: [{ id: 'top3-merch', label: '25% OFF MERCH', place: 2, code: null }], nextReward: { id: 'half-off', label: '50% OFF', pointsNeeded: 750 }, merchCode: null }],
 ]);
 
 function eventView(eventId, tickets, points, rank) {
