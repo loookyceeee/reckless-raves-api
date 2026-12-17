@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cachedEventsFull, contentEventById, contentEventCatalog, contentEventIndex, contentEvents, handleContent, handlePoster, initContent, skiddleHotSeller } from './content.mjs';
+import { handleMysteryPoster, MYSTERY_POSTER_PATH } from './mystery-event.mjs';
 import { initTicketStatus, refreshTicketStatus, setTicketStatusOverride, ticketStatusAdminView } from './ticket-status.mjs';
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
@@ -2180,6 +2181,10 @@ const server = createServer((req, res) => {
     void handleContent(req, res, sendJson).catch(() => {
       if (!res.headersSent) sendJson(res, 502, { ok: false, error: 'CONTENT' });
     });
+    return;
+  }
+  if (url.pathname === MYSTERY_POSTER_PATH && (req.method === 'GET' || req.method === 'HEAD')) {
+    void handleMysteryPoster(req, res, url);
     return;
   }
   if (url.pathname.startsWith('/api/poster/') && (req.method === 'GET' || req.method === 'HEAD')) {

@@ -237,7 +237,7 @@ const hasEmail = (text) => /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test
   const crew = await call('GET', '/api/crew', { as: FANS.a });
   check(crew.status === 200 && !('social' in crew.body) && !('handle' in crew.body), 'off: /api/crew payload has no social fields');
   const content = await call('GET', '/api/content');
-  check(content.status === 200 && content.body.events.length === 5 && !('going' in content.body.events[0]), 'off: /api/content unchanged (no social fields)');
+  check(content.status === 200 && content.body.events.filter((e) => !e.mystery).length === 5 && !('going' in content.body.events[0]), 'off: /api/content unchanged (no social fields)');
   check(readFileSync(path.join(dataDir, 'social.json'), 'utf8') === socialBefore, 'off: social.json untouched');
   check(!existsSync(path.join(dataDir, 'social-events.jsonl')), 'off: no XP rows written');
   const exp = await call('GET', '/api/social/export');
