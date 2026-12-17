@@ -193,7 +193,7 @@ function sniffImage(buffer) {
  *   sendJson, now? }
  */
 export function createSocial(deps) {
-  const { dataDir, existingAccount, accountFor, saveAccounts, readSession, normalizeEmail, rateLimited, clientIp, xpFor, refreshLedger, standing, crewConfig, contentEventById, contentEvents, adminKeyOk, sendJson } = deps;
+  const { dataDir, existingAccount, accountFor, saveAccounts, readSession, normalizeEmail, rateLimited, clientIp, xpFor, refreshLedger, standing, crewConfig, contentEventById, contentEvents, contentEventCatalog, adminKeyOk, sendJson } = deps;
   const checkinBase = (req) => (typeof deps.checkinBase === 'function' ? deps.checkinBase(req) : 'https://reckless-raves-api-30is.onrender.com');
   const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
   const statePath = path.join(dataDir, 'social.json');
@@ -382,7 +382,10 @@ export function createSocial(deps) {
   function ingestSkiddleOrders(body) {
     const orders = Array.isArray(body?.orders) ? body.orders : null;
     if (!orders || orders.length > 100000) return { status: 400, body: { ok: false, error: 'ORDERS' } };
-    const events = (typeof contentEvents === 'function' ? contentEvents() : []).map((event) => contentEventById(event.id)).filter(Boolean);
+    // Current events plus past ones the app listed before (they drop out of the list once they end).
+    const events = typeof contentEventCatalog === 'function'
+      ? contentEventCatalog().filter(Boolean)
+      : (typeof contentEvents === 'function' ? contentEvents() : []).map((event) => contentEventById(event.id)).filter(Boolean);
     const groups = new Map();
     let skipped = 0;
     for (const order of orders) {

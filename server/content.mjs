@@ -748,6 +748,74 @@ export function contentEvents() {
   return (state.events || []).map((event) => ({ id: event.id, title: event.title, subtitle: event.subtitle || '', startDate: event.startDate || null }));
 }
 
+/*
+ * Every event the app has listed, including nights that have since ended and dropped out of the list.
+ * The Skiddle order feed matches against this, so orders pushed after a night ends (e.g. the morning-after
+ * push for an afterparty that finished at 3am) still land on that event instead of being reported unmatched.
+ * Kept in DATA_DIR/event-index.json; seeded from the bundled skiddle-seed.json for nights before this existed.
+ */
+const knownEvents = new Map();
+const indexPath = () => path.join(dataDir, 'event-index.json');
+function indexEntry(event) {
+  if (!event || !event.id || !event.skiddleId) return null;
+  return {
+    id: String(event.id),
+    skiddleId: String(event.skiddleId),
+    title: String(event.title || ''),
+    subtitle: String(event.subtitle || ''),
+    startDate: event.startDate || null,
+    endDate: event.endDate || null,
+  };
+}
+function rememberEvents(events) {
+  let changed = false;
+  for (const event of events || []) {
+    const entry = indexEntry(event);
+    if (!entry) continue;
+    const prev = knownEvents.get(entry.id);
+    if (!prev || JSON.stringify(prev) !== JSON.stringify(entry)) {
+      knownEvents.set(entry.id, entry);
+      changed = true;
+    }
+  }
+  if (changed && dataDir) {
+    try { writeFileSync(indexPath(), JSON.stringify([...knownEvents.values()])); } catch (error) {
+      console.error('Event index persist failed', error instanceof Error ? error.message : error);
+    }
+  }
+}
+function loadEventIndex() {
+  knownEvents.clear();
+  // Bundled seed first (last-known Skiddle data for the events listed when it was written).
+  try {
+    const seed = JSON.parse(readFileSync(new URL('./skiddle-seed.json', import.meta.url), 'utf8')).events || {};
+    for (const [sid, ld] of Object.entries(seed)) {
+      if (!/^\d{5,12}$/.test(sid) || !ld?.startDate) continue;
+      const o = OVERRIDES[sid] || {};
+      const names = splitName(ld.name || '');
+      knownEvents.set(o.id || `e${sid}`, { id: o.id || `e${sid}`, skiddleId: sid, title: o.title || names.title, subtitle: o.subtitle ?? names.subtitle, startDate: ld.startDate, endDate: ld.endDate || null });
+    }
+  } catch { /* no seed */ }
+  try {
+    for (const event of JSON.parse(readFileSync(indexPath(), 'utf8')) || []) {
+      const entry = indexEntry(event);
+      if (entry) knownEvents.set(entry.id, entry);
+    }
+  } catch { /* first run */ }
+  rememberEvents(state.events);
+}
+
+/** Current events plus every event the app has listed before (past nights included), for Skiddle order matching. */
+export function contentEventCatalog() {
+  rememberEvents(state.events);
+  const out = new Map(knownEvents);
+  for (const event of state.events || []) {
+    const entry = indexEntry(event);
+    if (entry) out.set(entry.id, { ...event, ...entry });
+  }
+  return [...out.values()];
+}
+
 /** Full cached event by app id (social check-ins, GOING lists). Past events drop out of the list after they end. */
 export function contentEventById(id) {
   return (state.events || []).find((event) => event.id === id) || null;
@@ -768,7 +836,7 @@ export function refreshContent() {
     await Promise.all([
       section('records', loadRecords),
       section('products', loadProducts),
-      section('events', () => loadEvents(previousEvents)),
+      section('events', async () => { rememberEvents(previousEvents); const events = await loadEvents(previousEvents); rememberEvents(events); return events; }),
       refreshInstagram(),
       refreshTikTok(),
     ]);
@@ -785,6 +853,7 @@ export function initContent(dir) {
   try { state = { ...state, ...JSON.parse(readFileSync(statePath(), 'utf8')) }; } catch { /* first run */ }
   try { ({ posters = {}, probes = {}, ticketLinks = {} } = JSON.parse(readFileSync(metaPath(), 'utf8'))); } catch { /* first run */ }
   if (!ticketLinks || typeof ticketLinks !== 'object') ticketLinks = {};
+  loadEventIndex();
   // CONTENT_REFRESH=off keeps the cached DATA_DIR/content.json as-is (local test servers only).
   if (/^(0|off|false|no)$/i.test(String(process.env.CONTENT_REFRESH || '').trim())) return;
   void refreshContent();

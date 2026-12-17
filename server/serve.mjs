@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { contentEventById, contentEventIndex, contentEvents, handleContent, handlePoster, initContent } from './content.mjs';
+import { contentEventById, contentEventCatalog, contentEventIndex, contentEvents, handleContent, handlePoster, initContent } from './content.mjs';
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
 import { createWallet } from './wallet.mjs';
@@ -1817,6 +1817,7 @@ const social = createSocial({
   crewConfig,
   contentEventById,
   contentEvents,
+  contentEventCatalog,
   adminKeyOk,
   sendJson,
   // Check-in QR links: https://<CHECKIN_LINK_BASE or this API's public origin>/checkin/<eventId>/<token>.
