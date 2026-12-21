@@ -1,6 +1,6 @@
 {
  "version": 2,
- "source": "reckless-crew-config/v1 updated 2026-12-17T12:20:00Z",
+ "source": "reckless-crew-config/v1 updated 2026-12-21T14:00:00Z",
  "note": "Generated from the loyalty config. Do not edit by hand: run server/scripts/sync-crew-config.mjs.",
  "crews": [
   {
@@ -138,142 +138,315 @@
  ],
  "wardrobe": [
   {
+   "id": "piped-panelled-tee",
+   "name": "PIPED PANELLED TEE",
+   "slot": "top",
+   "level": 1
+  },
+  {
+   "id": "grounded-track-bottoms-black",
+   "name": "GROUNDED TRACK BOTTOMS (BLACK)",
+   "slot": "legs",
+   "level": 1
+  },
+  {
+   "id": "oscillated-tee",
+   "name": "OSCILLATED TEE",
+   "slot": "top",
+   "level": 2
+  },
+  {
+   "id": "delirium-tee",
+   "name": "DELIRIUM TEE",
+   "slot": "top",
+   "level": 2
+  },
+  {
+   "id": "woozy-tee",
+   "name": "WOOZY TEE",
+   "slot": "top",
+   "level": 3
+  },
+  {
+   "id": "chess-tee",
+   "name": "CHESS TEE",
+   "slot": "top",
+   "level": 3
+  },
+  {
+   "id": "throwy-tee-green",
+   "name": "THROWY TEE (GREEN)",
+   "slot": "top",
+   "level": 4
+  },
+  {
+   "id": "throwy-tee-red",
+   "name": "THROWY TEE (RED)",
+   "slot": "top",
+   "level": 4
+  },
+  {
+   "id": "throwy-tee-purple",
+   "name": "THROWY TEE (PURPLE)",
+   "slot": "top",
+   "level": 5
+  },
+  {
+   "id": "keychained-tee-blue",
+   "name": "KEYCHAINED TEE (BLUE)",
+   "slot": "top",
+   "level": 5
+  },
+  {
+   "id": "keychained-tee-pink",
+   "name": "KEYCHAINED TEE (PINK)",
+   "slot": "top",
+   "level": 6
+  },
+  {
+   "id": "grounded-track-bottoms-grey",
+   "name": "GROUNDED TRACK BOTTOMS (GREY)",
+   "slot": "legs",
+   "level": 6
+  },
+  {
+   "id": "treasured-tee",
+   "name": "TREASURED TEE",
+   "slot": "top",
+   "level": 7
+  },
+  {
+   "id": "prestige-tee",
+   "name": "PRESTIGE TEE",
+   "slot": "top",
+   "level": 7
+  },
+  {
+   "id": "piped-panelled-tee-black",
+   "name": "PIPED PANELLED TEE (BLACK)",
+   "slot": "top",
+   "level": 8
+  },
+  {
+   "id": "mirror-mirror-tee",
+   "name": "MIRROR MIRROR TEE",
+   "slot": "top",
+   "level": 8
+  },
+  {
+   "id": "throwy-tee-tartan",
+   "name": "THROWY TEE (TARTAN)",
+   "slot": "top",
+   "level": 9
+  },
+  {
+   "id": "piped-hoodie",
+   "name": "PIPED HOODIE",
+   "slot": "outer",
+   "level": 9
+  },
+  {
+   "id": "prestige-jeans",
+   "name": "PRESTIGE JEANS",
+   "slot": "legs",
+   "level": 10
+  },
+  {
+   "id": "throwy-hoodie",
+   "name": "THROWY HOODIE",
+   "slot": "outer",
+   "level": 11
+  },
+  {
+   "id": "keychained-hoodie",
+   "name": "KEYCHAINED HOODIE",
+   "slot": "outer",
+   "level": 11
+  },
+  {
+   "id": "athletico-long-sleeve",
+   "name": "ATHLETICO LONG SLEEVE",
+   "slot": "top",
+   "level": 12
+  },
+  {
+   "id": "grounded-track-top-black",
+   "name": "GROUNDED TRACK TOP (BLACK)",
+   "slot": "outer",
+   "level": 13
+  },
+  {
+   "id": "grounded-track-top-grey",
+   "name": "GROUNDED TRACK TOP (GREY)",
+   "slot": "outer",
+   "level": 14
+  },
+  {
+   "id": "mirror-mirror-hoodie",
+   "name": "MIRROR MIRROR HOODIE",
+   "slot": "outer",
+   "level": 15
+  },
+  {
    "id": "skate-tee",
    "name": "SKATE TEE",
    "slot": "top",
-   "level": 1
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "barrel-jeans",
    "name": "BARREL JEANS",
    "slot": "legs",
-   "level": 1
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "rckls-tee",
    "name": "RCKLS TEE",
    "slot": "top",
-   "level": 2
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "see-me-shorts",
    "name": "SEE ME SHORTS",
    "slot": "legs",
-   "level": 3
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "deject-sleeve",
    "name": "DEJECT SLEEVE",
    "slot": "top",
-   "level": 3
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "moltin-tee",
    "name": "MOLTIN TEE",
    "slot": "top",
-   "level": 4
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "seasoned-pants",
    "name": "SEASONED PANTS",
    "slot": "legs",
-   "level": 4
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "stripped-tee",
    "name": "STRIPPED TEE",
    "slot": "top",
-   "level": 5
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "isometric-tee",
    "name": "ISOMETRIC TEE",
    "slot": "top",
-   "level": 6
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "seasoned-hoodie",
    "name": "SEASONED HOODIE",
    "slot": "outer",
-   "level": 7
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "artillery",
    "name": "ARTILLERY CARGOS",
    "slot": "legs",
-   "level": 7
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "ultra-tee",
    "name": "ULTRA TEE",
    "slot": "top",
-   "level": 8
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "stan-bottoms",
    "name": "STAN BOTTOMS",
    "slot": "legs",
-   "level": 9
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "rawdwg-zip",
    "name": "RAWDWG ZIP",
    "slot": "outer",
-   "level": 10
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "pinner-tee",
    "name": "PINNER TEE",
    "slot": "top",
-   "level": 10
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "rawdawg-shorts",
    "name": "RAWDWG SHORTS",
    "slot": "legs",
-   "level": 11
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "distress-shirt",
    "name": "DISTRESS SHIRT",
    "slot": "top",
-   "level": 11
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "manager-shorts",
    "name": "MANAGER SHORTS",
    "slot": "legs",
-   "level": 12
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "manager-zip",
    "name": "MANAGER ZIP",
    "slot": "outer",
-   "level": 13
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "see-me-crop",
    "name": "SEE ME CROP",
    "slot": "top",
-   "level": 14
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "stan-hoodie",
    "name": "STAN HOODIE",
    "slot": "outer",
-   "level": 14
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "rcklstv-jersey",
    "name": "RCKLSTV JERSEY",
    "slot": "top",
-   "level": 15
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "mesh-jersey",
    "name": "MESH JERSEY",
    "slot": "top",
-   "level": 15
+   "level": null,
+   "grantOnly": true
   },
   {
    "id": "santa-hat",
@@ -285,9 +458,9 @@
   }
  ],
  "starterFit": {
-  "top": "skate-tee",
+  "top": "piped-panelled-tee",
   "outer": null,
-  "legs": "barrel-jeans",
+  "legs": "grounded-track-bottoms-black",
   "head": null
  },
  "rewards": [

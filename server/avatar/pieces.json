@@ -1,122 +1,247 @@
 {
- "skate-tee": {
-  "icon": "icon-tee",
-  "layer": "upper",
-  "file": "upper-tee"
- },
- "rckls-tee": {
-  "icon": "icon-rckls-tee",
-  "layer": "upper",
-  "file": "upper-rckls-tee"
- },
- "see-me-shorts": {
-  "icon": "icon-see-shorts",
-  "layer": "lower",
-  "file": "lower-see-shorts"
- },
- "deject-sleeve": {
-  "icon": "icon-deject",
-  "layer": "upper",
-  "file": "upper-deject"
- },
- "barrel-jeans": {
-  "icon": "icon-jeans",
-  "layer": "lower",
-  "file": "lower-jeans"
- },
- "moltin-tee": {
-  "icon": "icon-moltin",
-  "layer": "upper",
-  "file": "upper-moltin"
- },
- "stripped-tee": {
-  "icon": "icon-stripped",
-  "layer": "upper",
-  "file": "upper-stripped"
- },
- "seasoned-pants": {
-  "icon": "icon-seasoned-pants",
-  "layer": "lower",
-  "file": "lower-seasoned-pants"
- },
- "seasoned-hoodie": {
-  "icon": "icon-hoodie",
-  "layer": "upper",
-  "file": "upper-hoodie"
- },
- "isometric-tee": {
-  "icon": "icon-isometric",
-  "layer": "upper",
-  "file": "upper-isometric"
- },
- "artillery": {
-  "icon": "icon-artillery",
-  "layer": "lower",
-  "file": "lower-artillery"
- },
- "ultra-tee": {
-  "icon": "icon-ultra",
-  "layer": "upper",
-  "file": "upper-ultra"
- },
- "stan-bottoms": {
-  "icon": "icon-stan-bottoms",
-  "layer": "lower",
-  "file": "lower-stan-bottoms"
- },
- "rawdwg-zip": {
-  "icon": "icon-zip",
-  "layer": "upper",
-  "file": "upper-zip"
- },
- "pinner-tee": {
-  "icon": "icon-pinner",
-  "layer": "upper",
-  "file": "upper-pinner"
- },
- "rawdawg-shorts": {
-  "icon": "icon-raw-shorts",
-  "layer": "lower",
-  "file": "lower-raw-shorts"
- },
- "distress-shirt": {
-  "icon": "icon-distress",
-  "layer": "upper",
-  "file": "upper-distress"
- },
- "manager-shorts": {
-  "icon": "icon-manager-shorts",
-  "layer": "lower",
-  "file": "lower-manager-shorts"
- },
- "manager-zip": {
-  "icon": "icon-manager",
-  "layer": "upper",
-  "file": "upper-manager"
- },
- "see-me-crop": {
-  "icon": "icon-crop",
-  "layer": "upper",
-  "file": "upper-crop"
- },
- "stan-hoodie": {
-  "icon": "icon-stan-hoodie",
-  "layer": "upper",
-  "file": "upper-stan-hoodie"
- },
- "rcklstv-jersey": {
-  "icon": "icon-jersey",
-  "layer": "upper",
-  "file": "upper-jersey"
- },
- "mesh-jersey": {
-  "icon": "icon-mesh",
-  "layer": "upper",
-  "file": "upper-mesh"
- },
- "santa-hat": {
-  "icon": "icon-santa-hat",
-  "layer": "head",
-  "file": "head-santa-hat"
- }
+  "skate-tee": {
+    "icon": "icon-tee",
+    "layer": "upper",
+    "file": "upper-tee"
+  },
+  "rckls-tee": {
+    "icon": "icon-rckls-tee",
+    "layer": "upper",
+    "file": "upper-rckls-tee"
+  },
+  "see-me-shorts": {
+    "icon": "icon-see-shorts",
+    "layer": "lower",
+    "file": "lower-see-shorts"
+  },
+  "deject-sleeve": {
+    "icon": "icon-deject",
+    "layer": "upper",
+    "file": "upper-deject"
+  },
+  "barrel-jeans": {
+    "icon": "icon-jeans",
+    "layer": "lower",
+    "file": "lower-jeans"
+  },
+  "moltin-tee": {
+    "icon": "icon-moltin",
+    "layer": "upper",
+    "file": "upper-moltin"
+  },
+  "stripped-tee": {
+    "icon": "icon-stripped",
+    "layer": "upper",
+    "file": "upper-stripped"
+  },
+  "seasoned-pants": {
+    "icon": "icon-seasoned-pants",
+    "layer": "lower",
+    "file": "lower-seasoned-pants"
+  },
+  "seasoned-hoodie": {
+    "icon": "icon-hoodie",
+    "layer": "upper",
+    "file": "upper-hoodie"
+  },
+  "isometric-tee": {
+    "icon": "icon-isometric",
+    "layer": "upper",
+    "file": "upper-isometric"
+  },
+  "artillery": {
+    "icon": "icon-artillery",
+    "layer": "lower",
+    "file": "lower-artillery"
+  },
+  "ultra-tee": {
+    "icon": "icon-ultra",
+    "layer": "upper",
+    "file": "upper-ultra"
+  },
+  "stan-bottoms": {
+    "icon": "icon-stan-bottoms",
+    "layer": "lower",
+    "file": "lower-stan-bottoms"
+  },
+  "rawdwg-zip": {
+    "icon": "icon-zip",
+    "layer": "upper",
+    "file": "upper-zip"
+  },
+  "pinner-tee": {
+    "icon": "icon-pinner",
+    "layer": "upper",
+    "file": "upper-pinner"
+  },
+  "rawdawg-shorts": {
+    "icon": "icon-raw-shorts",
+    "layer": "lower",
+    "file": "lower-raw-shorts"
+  },
+  "distress-shirt": {
+    "icon": "icon-distress",
+    "layer": "upper",
+    "file": "upper-distress"
+  },
+  "manager-shorts": {
+    "icon": "icon-manager-shorts",
+    "layer": "lower",
+    "file": "lower-manager-shorts"
+  },
+  "manager-zip": {
+    "icon": "icon-manager",
+    "layer": "upper",
+    "file": "upper-manager"
+  },
+  "see-me-crop": {
+    "icon": "icon-crop",
+    "layer": "upper",
+    "file": "upper-crop"
+  },
+  "stan-hoodie": {
+    "icon": "icon-stan-hoodie",
+    "layer": "upper",
+    "file": "upper-stan-hoodie"
+  },
+  "rcklstv-jersey": {
+    "icon": "icon-jersey",
+    "layer": "upper",
+    "file": "upper-jersey"
+  },
+  "mesh-jersey": {
+    "icon": "icon-mesh",
+    "layer": "upper",
+    "file": "upper-mesh"
+  },
+  "santa-hat": {
+    "icon": "icon-santa-hat",
+    "layer": "head",
+    "file": "head-santa-hat"
+  },
+  "grounded-track-bottoms-black": {
+    "icon": "icon-grounded-track-bottoms-black",
+    "layer": "lower",
+    "file": "lower-rckls019-track-pants-black"
+  },
+  "grounded-track-bottoms-grey": {
+    "icon": "icon-grounded-track-bottoms-grey",
+    "layer": "lower",
+    "file": "lower-rckls019-track-pants-grey"
+  },
+  "grounded-track-top-black": {
+    "icon": "icon-grounded-track-top-black",
+    "layer": "upper",
+    "file": "upper-rckls019-track-jacket-black"
+  },
+  "grounded-track-top-grey": {
+    "icon": "icon-grounded-track-top-grey",
+    "layer": "upper",
+    "file": "upper-rckls019-track-jacket-grey"
+  },
+  "mirror-mirror-hoodie": {
+    "icon": "icon-mirror-mirror-hoodie",
+    "layer": "upper",
+    "file": "upper-rckls019-mirror-hoodie"
+  },
+  "piped-panelled-tee-black": {
+    "icon": "icon-piped-panelled-tee-black",
+    "layer": "upper",
+    "file": "upper-rckls019-raglan-tee-black"
+  },
+  "piped-panelled-tee": {
+    "icon": "icon-piped-panelled-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-raglan-tee-white"
+  },
+  "oscillated-tee": {
+    "icon": "icon-oscillated-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-camo-jersey-white"
+  },
+  "delirium-tee": {
+    "icon": "icon-delirium-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-chrome-oval-tee"
+  },
+  "woozy-tee": {
+    "icon": "icon-woozy-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-uzi-tee"
+  },
+  "throwy-tee-purple": {
+    "icon": "icon-throwy-tee-purple",
+    "layer": "upper",
+    "file": "upper-rckls019-bubble-tee-purple"
+  },
+  "throwy-tee-green": {
+    "icon": "icon-throwy-tee-green",
+    "layer": "upper",
+    "file": "upper-rckls019-bubble-tee-lime"
+  },
+  "throwy-tee-red": {
+    "icon": "icon-throwy-tee-red",
+    "layer": "upper",
+    "file": "upper-rckls019-bubble-tee-red"
+  },
+  "throwy-tee-tartan": {
+    "icon": "icon-throwy-tee-tartan",
+    "layer": "upper",
+    "file": "upper-rckls019-bubble-tee-tartan"
+  },
+  "keychained-tee-blue": {
+    "icon": "icon-keychained-tee-blue",
+    "layer": "upper",
+    "file": "upper-rckls019-keychain-tee-blue"
+  },
+  "keychained-tee-pink": {
+    "icon": "icon-keychained-tee-pink",
+    "layer": "upper",
+    "file": "upper-rckls019-keychain-tee-pink"
+  },
+  "athletico-long-sleeve": {
+    "icon": "icon-athletico-long-sleeve",
+    "layer": "upper",
+    "file": "upper-rckls019-athletico-long-sleeve"
+  },
+  "piped-hoodie": {
+    "icon": "icon-piped-hoodie",
+    "layer": "upper",
+    "file": "upper-rckls019-piped-hoodie"
+  },
+  "throwy-hoodie": {
+    "icon": "icon-throwy-hoodie",
+    "layer": "upper",
+    "file": "upper-rckls019-throwy-hoodie"
+  },
+  "keychained-hoodie": {
+    "icon": "icon-keychained-hoodie",
+    "layer": "upper",
+    "file": "upper-rckls019-keychained-hoodie"
+  },
+  "mirror-mirror-tee": {
+    "icon": "icon-mirror-mirror-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-mirror-mirror-tee"
+  },
+  "treasured-tee": {
+    "icon": "icon-treasured-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-treasured-tee"
+  },
+  "prestige-tee": {
+    "icon": "icon-prestige-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-prestige-tee"
+  },
+  "prestige-jeans": {
+    "icon": "icon-prestige-jeans",
+    "layer": "lower",
+    "file": "lower-rckls019-prestige-jeans"
+  },
+  "chess-tee": {
+    "icon": "icon-chess-tee",
+    "layer": "upper",
+    "file": "upper-rckls019-chess-tee"
+  }
 }
