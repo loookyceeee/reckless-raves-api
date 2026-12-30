@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { cachedEventsFull, contentEventById, contentEventCatalog, contentEventIndex, contentEvents, handleContent, handlePoster, initContent, skiddleHotSeller } from './content.mjs';
 import { handleMysteryPoster, MYSTERY_POSTER_PATH } from './mystery-event.mjs';
+import { handleGalleryPhoto, initDriveGallery, isGalleryPhotoPath, loadDriveAlbums } from './gallery-drive.mjs';
 import { initTicketStatus, refreshTicketStatus, setTicketStatusOverride, ticketStatusAdminView } from './ticket-status.mjs';
 import { createReps } from './reps.mjs';
 import { createSocial } from './social.mjs';
@@ -367,8 +368,16 @@ async function loadGallery() {
       }),
     )
   ).filter(Boolean);
-  if (albums.length) galleryCache = { at: Date.now(), albums };
-  return albums;
+  // Drive-hosted albums (e.g. Boxing Day) go first; one whose Squarespace page now has photos steps aside.
+  let drive = [];
+  try {
+    drive = await loadDriveAlbums(new Set(albums.map((album) => album.id)));
+  } catch (error) {
+    console.error('Drive gallery failed', error instanceof Error ? error.message : error);
+  }
+  const merged = [...drive, ...albums];
+  if (merged.length) galleryCache = { at: Date.now(), albums: merged };
+  return merged;
 }
 
 let cachedToken = null;
@@ -2191,6 +2200,15 @@ const server = createServer((req, res) => {
     handlePoster(req, res, url);
     return;
   }
+  if (isGalleryPhotoPath(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
+    void handleGalleryPhoto(req, res, url).catch(() => {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'text/plain' });
+        res.end('Photo unavailable');
+      }
+    });
+    return;
+  }
   if (url.pathname === '/api/gallery') {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405);
@@ -2225,6 +2243,7 @@ const server = createServer((req, res) => {
 launchReset();
 loadLedgerFile();
 initContent(dataDir);
+initDriveGallery(dataDir);
 initTicketStatus(dataDir, { events: cachedEventsFull, hotSeller: skiddleHotSeller });
 eventChat.sweep();
 initCrew(dataDir);
