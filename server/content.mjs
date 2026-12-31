@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, s
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { createBeholdCache } from './behold-cache.mjs';
 import { withTicketStatus } from './ticket-status.mjs';
 import { withMysteryEvent, mysteryImagePath } from './mystery-event.mjs';
 
@@ -655,47 +656,22 @@ async function section(name, loader) {
 }
 
 const INSTAGRAM_USERNAME = 'reckless.raves';
-// Optional Behold.so JSON feed (https://feeds.behold.so/…). Leave unset until the
-// website team supplies a URL. Unset, unreachable, or an unexpected payload keeps
-// followers_count null and never fails records, events, or products.
+// Optional Behold.so JSON feed (https://feeds.behold.so/…). The follower count
+// and fetch schedule persist on disk; errors keep the last good count.
 function beholdFeedUrl() {
   return (process.env.BEHOLD_FEED_URL || '').trim();
 }
 
-let instagramFollowers = null;
-let instagramRefresh = null;
-
-function beholdFollowerCount(data) {
-  const raw = data && typeof data === 'object' ? data.followersCount : undefined;
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
-  if (!Number.isFinite(n) || n < 0) return null;
-  return Math.floor(n);
-}
+const behold = createBeholdCache({ userAgent: UA });
 
 function refreshInstagram() {
-  if (instagramRefresh) return instagramRefresh;
-  instagramRefresh = (async () => {
-    const url = beholdFeedUrl();
-    if (!url) {
-      instagramFollowers = null;
-      return;
-    }
-    try {
-      const data = await get(url, { as: 'json', timeout: 8000 });
-      const count = beholdFollowerCount(data);
-      if (count != null) instagramFollowers = count;
-    } catch {
-      // The feed URL can identify the Behold feed. Do not log it.
-      console.error('Behold feed failed');
-    }
-  })().finally(() => { instagramRefresh = null; });
-  return instagramRefresh;
+  return behold.refresh();
 }
 
 function instagramPayload() {
   return {
     username: INSTAGRAM_USERNAME,
-    followers_count: beholdFeedUrl() ? instagramFollowers : null,
+    followers_count: beholdFeedUrl() ? behold.count() : null,
   };
 }
 
@@ -859,6 +835,7 @@ export function initContent(dir) {
   try { ({ posters = {}, probes = {}, ticketLinks = {} } = JSON.parse(readFileSync(metaPath(), 'utf8'))); } catch { /* first run */ }
   if (!ticketLinks || typeof ticketLinks !== 'object') ticketLinks = {};
   loadEventIndex();
+  behold.init(dir, state.instagram);
   // CONTENT_REFRESH=off keeps the cached DATA_DIR/content.json as-is (local test servers only).
   if (/^(0|off|false|no)$/i.test(String(process.env.CONTENT_REFRESH || '').trim())) return;
   void refreshContent();
