@@ -5,7 +5,7 @@ API server for the Reckless Raves app and website: content, posters, gallery, cr
 ## Public endpoints (CORS `*`, used by recklessraves.co.uk)
 
 - `GET /api/content` – records, events (Skiddle + Drive posters), shop, `instagram` (`{ username: "reckless.raves", followers_count }`), and optional `nextDrop` (`{ at, name?, url? }`).
-  `followers_count` is a number only when env `BEHOLD_FEED_URL` is a Behold JSON feed that returns `followersCount`; it is `null` when that URL is unset, unreachable, or has no count. Records, events, and products do not depend on it.
+  `followers_count` comes from env `BEHOLD_FEED_URL`, a Behold JSON feed that returns `followersCount`. The server fetches it at most every 6 hours (`BEHOLD_REFRESH_MS` can set a longer interval in milliseconds) and saves the count and schedule to `DATA_DIR/behold-instagram.json` (`/data` on Render), so restarts and deploys reuse it. Any error, including 402 and 429, keeps the last good count and waits until the next interval (or a longer `Retry-After`). It is `null` when the URL is unset or no count has ever been recorded. Records, events, and products do not depend on it. Check: `node scripts/behold-check.mjs`.
   Each event includes `skiddleImage` (the Skiddle image URL) when Skiddle sent one. `image` stays the Drive poster when that exists, and otherwise the processed Skiddle poster.
   `nextDrop` comes from env `NEXT_DROP` (JSON or a bare ISO date), `/data/next-drop.json`, or the bundled `server/next-drop.json` (RCKLS019, 12 Dec 2026 14:00 Europe/London, clothing shop). It is omitted when unset, invalid, or already past.
   Each event carries `ticketStatus`: `"onsale"` | `"sellingfast"` | `"soldout"`, for the website's SELLING FAST / SOLD OUT badges.
